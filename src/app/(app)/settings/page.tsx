@@ -13,7 +13,7 @@ import { cn, focusRingLink } from "@/lib/utils";
 import { getPreferences, setPreferences, type AppPreferences } from "@/lib/preferences";
 import { difficultyLabel, type WordDifficulty } from "@/lib/word-meta";
 import { COLOR_PRESETS } from "@/lib/color-presets";
-import { exportBackup, importBackup } from "@/lib/backup";
+import { clearAllLocalData, exportBackup, importBackup } from "@/lib/backup";
 import { toast } from "sonner";
 import {
   ChevronDown,
@@ -22,14 +22,25 @@ import {
   Moon,
   Settings2,
   Sun,
+  Trash2,
   Upload,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export default function SettingsPage() {
   const { theme, setTheme, resolvedTheme } = useTheme();
   const mounted = useHydrated();
   const [prefs, setPrefs] = useState<AppPreferences | null>(null);
   const [colorPresetPanelOpen, setColorPresetPanelOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearBusy, setClearBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,6 +105,21 @@ export default function SettingsPage() {
       setPrefs(p);
     } catch {
       toast.error("ファイルを読み込めませんでした。形式を確認してください。");
+    }
+  }, []);
+
+  const handleClearData = useCallback(async () => {
+    setClearBusy(true);
+    try {
+      await clearAllLocalData();
+      const p = await getPreferences();
+      setPrefs(p);
+      toast.success("この端末の学習データを消去しました");
+      setClearOpen(false);
+    } catch {
+      toast.error("消去に失敗しました。もう一度お試しください。");
+    } finally {
+      setClearBusy(false);
     }
   }, []);
 
@@ -390,8 +416,48 @@ export default function SettingsPage() {
               e.target.value = "";
             }}
           />
+          <Separator />
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-destructive">危険な操作</p>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              進捗・復習スケジュール・学習記録・設定をこのブラウザから削除します。必要なら事前にエクスポートしてください。
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-full rounded-xl border-destructive/40 text-destructive hover:bg-destructive/10"
+              onClick={() => setClearOpen(true)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" aria-hidden />
+              この端末のデータを消去
+            </Button>
+          </div>
         </CardContent>
       </Card>
+
+      <Dialog open={clearOpen} onOpenChange={setClearOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>データを消去しますか？</DialogTitle>
+            <DialogDescription>
+              学習進捗・復習予定・学習記録・設定がリセットされます。この操作は取り消せません。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" onClick={() => setClearOpen(false)} disabled={clearBusy}>
+              キャンセル
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={clearBusy}
+              onClick={() => void handleClearData()}
+            >
+              {clearBusy ? "消去中…" : "消去する"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Screen>
   );
 }

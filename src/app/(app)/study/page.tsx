@@ -399,6 +399,53 @@ export default function StudyPage() {
         </CardContent>
       </Card>
 
+      <Card className="rounded-2xl border border-border/80 bg-card shadow-sm">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-semibold leading-snug text-foreground">
+            語数を変えて始める
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {([5, 15, 20] as const).map((n) => (
+            <div key={n} className="space-y-2">
+              <p className="text-[11px] font-medium tabular-nums text-muted-foreground">{n}語</p>
+              <div className="grid grid-cols-3 gap-2">
+                <Link
+                  href={`/study/session?mode=new&n=${n}`}
+                  className={cn(
+                    buttonVariants({ size: "sm" }),
+                    focusRingLink,
+                    "h-11 rounded-xl shadow-sm"
+                  )}
+                >
+                  新規
+                </Link>
+                <Link
+                  href={`/study/session?mode=mix&n=${n}&offset=0`}
+                  className={cn(
+                    buttonVariants({ size: "sm", variant: "secondary" }),
+                    focusRingLink,
+                    "h-11 rounded-xl shadow-sm"
+                  )}
+                >
+                  ミックス
+                </Link>
+                <Link
+                  href={`/study/session?mode=mix&n=${n}&offset=0&dir=ja-en`}
+                  className={cn(
+                    buttonVariants({ size: "sm", variant: "outline" }),
+                    focusRingLink,
+                    "h-11 rounded-xl shadow-sm"
+                  )}
+                >
+                  和→英
+                </Link>
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
       <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
         出題する難易度は{" "}
         <Link

@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { splitExampleAroundTerm } from "@/lib/example-svoc";
 import type { ToeicWord } from "@/lib/vocab";
 import { difficultyLabel, getWordDifficulty } from "@/lib/word-meta";
+import { ExampleCopyButton } from "@/components/app/example-copy-button";
+import { IpaLine } from "@/components/app/ipa-line";
 import { PartOfSpeechDisplay } from "@/components/app/part-of-speech-display";
 import { Volume2 } from "lucide-react";
 
@@ -50,6 +52,7 @@ export function WordDetailPanel({
           <h1 className="break-words text-3xl font-semibold tracking-tight text-foreground">
             {word.term}
           </h1>
+          <IpaLine ipa={word.ipa} />
           {word.partOfSpeech ? (
             <PartOfSpeechDisplay partOfSpeech={word.partOfSpeech} size="lg" />
           ) : (
@@ -75,7 +78,10 @@ export function WordDetailPanel({
 
       {word.exampleEn ? (
         <div className="space-y-2">
-          <p className="text-xs font-medium text-muted-foreground">例文（英語）</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-muted-foreground">例文（英語）</p>
+            <ExampleCopyButton word={word} />
+          </div>
           <p className="text-sm font-medium leading-relaxed text-foreground">
             {ex.found ? (
               <>

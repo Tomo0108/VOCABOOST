@@ -55,6 +55,8 @@ import {
 } from "@/components/ui/dialog";
 import { cn, focusRingLink } from "@/lib/utils";
 import { splitExampleAroundTerm } from "@/lib/example-svoc";
+import { ExampleCopyButton } from "@/components/app/example-copy-button";
+import { IpaLine } from "@/components/app/ipa-line";
 import { PartOfSpeechDisplay } from "@/components/app/part-of-speech-display";
 import { POS_LABEL } from "@/lib/part-of-speech-labels";
 import { quizChoiceMeaningJa } from "@/lib/quiz-meaning";
@@ -236,9 +238,14 @@ function WordAnswerExplainer({
         </p>
       ) : null}
 
+      <IpaLine ipa={word.ipa} size="sm" />
+
       {word.exampleEn ? (
         <div className="space-y-2">
-          <p className="text-xs font-medium text-muted-foreground">例文（英語）</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-muted-foreground">例文（英語）</p>
+            <ExampleCopyButton word={word} />
+          </div>
           <p className="text-sm font-medium leading-relaxed text-foreground">
             {ex.found ? (
               <>
@@ -355,6 +362,7 @@ function FeedbackCard({
                 {word.term}
               </CardTitle>
             </div>
+            <IpaLine ipa={word.ipa} className="mt-1" />
           </div>
           <Button
             type="button"
@@ -875,6 +883,19 @@ export function StudySessionClient() {
                 <p className="mt-0.5 text-[10px] text-muted-foreground">不正解</p>
               </div>
             </div>
+            <p className="text-center text-xs tabular-nums text-muted-foreground">
+              正答率{" "}
+              <span className="font-semibold text-foreground">
+                {words.length > 0
+                  ? Math.round((ratingCounts.good / words.length) * 100)
+                  : 0}
+                %
+              </span>
+              <span className="text-muted-foreground/90">
+                {" "}
+                （{ratingCounts.good} / {words.length} 問）
+              </span>
+            </p>
           </CardContent>
         </Card>
 
@@ -1100,6 +1121,7 @@ export function StudySessionClient() {
                           {current.term}
                         </CardTitle>
                       </div>
+                      <IpaLine ipa={current.ipa} className="mt-1" />
                     </>
                   ) : (
                     <>

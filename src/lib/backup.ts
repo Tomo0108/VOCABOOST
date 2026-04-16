@@ -1,6 +1,23 @@
+import { del } from "idb-keyval";
 import { getProgress, type WordProgress } from "@/lib/progress";
 import { getPreferences, setPreferences, type AppPreferences } from "@/lib/preferences";
-import { getStored, setStored } from "@/lib/storage";
+import { setStored } from "@/lib/storage";
+
+/** 進捗・設定・アクティビティ・セッション中断（各モジュールと同一文字列） */
+const CLEAR_KEYS = [
+  "vocaboost.progress.v1",
+  "vocaboost.prefs.v1",
+  "vocaboost.activity.v1",
+  "vocaboost.session.checkpoint.v1",
+] as const;
+
+/** 学習データを端末から削除（バックアップ未作成の場合は取り戻せません） */
+export async function clearAllLocalData(): Promise<void> {
+  await Promise.all(CLEAR_KEYS.map((k) => del(k)));
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("vocaboost:prefs-updated"));
+  }
+}
 
 type BackupPayload = {
   version: 1;
