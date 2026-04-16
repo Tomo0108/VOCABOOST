@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Screen } from "@/components/app/screen";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,7 @@ import {
   type WordCategoryId,
   getWordCategoryId,
 } from "@/lib/word-meta";
-import { BookOpen, ChevronRight } from "lucide-react";
+import { BookOpen, ChevronRight, Search } from "lucide-react";
 import { cn, focusRingLink } from "@/lib/utils";
 
 type ListFilter = "all" | "due" | "learned";
@@ -31,6 +32,7 @@ export function WordsListClient() {
   const [dueSet, setDueSet] = useState<Set<string> | null>(null);
   const [learnedSet, setLearnedSet] = useState<Set<string> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -48,6 +50,8 @@ export function WordsListClient() {
 
   const allWords = useMemo(() => getAllWords(), []);
 
+  const searchNorm = search.trim().toLowerCase();
+
   const filtered = useMemo(() => {
     let list: ToeicWord[] = allWords;
     if (filter === "due" && dueSet) {
@@ -58,8 +62,15 @@ export function WordsListClient() {
     if (safeCategory !== "all") {
       list = list.filter((w) => getWordCategoryId(w) === safeCategory);
     }
+    if (searchNorm.length > 0) {
+      list = list.filter((w) => {
+        const term = w.term.toLowerCase();
+        const ja = (w.meaningJa ?? "").toLowerCase();
+        return term.includes(searchNorm) || ja.includes(searchNorm);
+      });
+    }
     return list.sort((a, b) => a.term.localeCompare(b.term));
-  }, [allWords, filter, dueSet, learnedSet, safeCategory]);
+  }, [allWords, filter, dueSet, learnedSet, safeCategory, searchNorm]);
 
   const title =
     filter === "due"
@@ -140,6 +151,23 @@ export function WordsListClient() {
             </Link>
           ))}
         </div>
+      </div>
+
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+        <Input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="英単語・和訳で検索"
+          className="h-11 rounded-2xl border-border/80 bg-card pl-9 pr-3"
+          autoComplete="off"
+          enterKeyHint="search"
+          aria-label="単語を検索"
+        />
       </div>
 
       <Card className="rounded-2xl border border-border/80 bg-card shadow-sm">

@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { cn, focusRingHeroGhost, focusRingHeroPrimary, focusRingLink } from "@/lib/utils";
 import { getHomeStats } from "@/lib/progress";
+import { getActivityBuckets, getLearningStreakDays } from "@/lib/activity";
 import {
   SESSION_CHECKPOINT_MAX_AGE_MS,
   getSessionCheckpoint,
   type SessionCheckpoint,
 } from "@/lib/session-checkpoint";
 import { AppWordmark } from "@/components/app/wordmark";
-import { ArrowRight, Clock, Play, Sparkles } from "lucide-react";
+import { ArrowRight, Clock, Flame, Play, Sparkles } from "lucide-react";
 
 function StatFigure({
   loading,
@@ -39,6 +40,7 @@ export default function Home() {
   const [touched, setTouched] = useState<number | null>(null);
   const [total, setTotal] = useState<number | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
+  const [streakDays, setStreakDays] = useState<number | null>(null);
   const [resume, setResume] = useState<SessionCheckpoint | null>(null);
 
   useEffect(() => {
@@ -59,11 +61,12 @@ export default function Home() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const s = await getHomeStats();
+      const [s, buckets] = await Promise.all([getHomeStats(), getActivityBuckets()]);
       if (!cancelled) {
         setDue(s.dueCount);
         setTouched(s.touchedCount);
         setTotal(s.listWordCount);
+        setStreakDays(getLearningStreakDays(buckets));
         setStatsLoading(false);
       }
     })();
@@ -177,6 +180,34 @@ export default function Home() {
           <p className="text-[11px] text-muted-foreground">
             {touched} / {total} 単語を学習済み
           </p>
+        </div>
+      ) : null}
+
+      {!statsLoading ? (
+        <div
+          className="flex items-center justify-between rounded-2xl border border-border/70 bg-card px-4 py-3 shadow-sm"
+          role="status"
+          aria-label="連続学習日数"
+        >
+          <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <Flame
+              className={cn(
+                "h-4 w-4 shrink-0",
+                streakDays != null && streakDays > 0
+                  ? "text-orange-500 dark:text-orange-400"
+                  : "text-muted-foreground"
+              )}
+              aria-hidden
+            />
+            連続学習
+          </span>
+          <span className="tabular-nums text-sm text-muted-foreground">
+            {streakDays != null && streakDays > 0 ? (
+              <span className="font-semibold text-foreground">{streakDays} 日</span>
+            ) : (
+              <span>まだ記録なし</span>
+            )}
+          </span>
         </div>
       ) : null}
 
