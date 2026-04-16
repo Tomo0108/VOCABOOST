@@ -29,7 +29,7 @@ export function findTermRange(
     if (m2 == null || m2.index === undefined) return null;
     return { start: m2.index, end: m2.index + m2[0].length };
   }
-  let { index: start } = m;
+  const { index: start } = m;
   let end = start + m[0].length;
 
   if (pos === "v") {
