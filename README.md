@@ -15,7 +15,7 @@ TOEIC 頻出単語をオフラインで反復できる、ブラウザ向けの�
 - [TypeScript](https://www.typescriptlang.org/)、[Tailwind CSS](https://tailwindcss.com/) 4
 - UI: [Base UI](https://base-ui.com/)、[shadcn/ui](https://ui.shadcn.com/) 系コンポーネント、[Lucide](https://lucide.dev/) アイコン
 - 永続化: [idb-keyval](https://github.com/jakearchibald/idb-keyval)
-- PWA: [next-pwa](https://github.com/shadowwalker/next-pwa)
+- PWA: 手書きの Service Worker（`public/sw.js`）
 
 ## 開発
 
