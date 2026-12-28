@@ -5,19 +5,17 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { splitExampleAroundTerm } from "@/lib/example-svoc";
 import type { ToeicWord } from "@/lib/vocab";
-import { difficultyLabel, getWordDifficulty } from "@/lib/word-meta";
 import { ExampleCopyButton } from "@/components/app/example-copy-button";
 import { IpaLine } from "@/components/app/ipa-line";
+import {
+  difficultyLabel,
+  formatSceneTagLabel,
+  getSceneTags,
+  getWordDifficulty,
+} from "@/lib/word-meta";
 import { PartOfSpeechDisplay } from "@/components/app/part-of-speech-display";
+import { speakEnglish } from "@/lib/speak";
 import { Volume2 } from "lucide-react";
-
-function speakEnglish(term: string) {
-  if (typeof window === "undefined" || !window.speechSynthesis) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(term);
-  u.lang = "en-US";
-  window.speechSynthesis.speak(u);
-}
 
 export function WordDetailPanel({
   word,
@@ -33,6 +31,7 @@ export function WordDetailPanel({
     word.partOfSpeech
   );
   const d = getWordDifficulty(word);
+  const scenes = getSceneTags(word);
 
   return (
     <div className={cn("space-y-4", className)}>
@@ -40,11 +39,18 @@ export function WordDetailPanel({
         <Badge variant="outline" className="font-normal tabular-nums">
           難易度 {d}（{difficultyLabel(d)}）
         </Badge>
-        {word.tags && word.tags.length > 0 ? (
-          <span className="text-xs text-muted-foreground">
-            {word.tags.join(" · ")}
-          </span>
-        ) : null}
+        {scenes.map((tag) => (
+          <Badge
+            key={tag}
+            variant="secondary"
+            className={cn(
+              "font-normal",
+              tag === "daily" && "bg-amber-500/15 text-amber-900 dark:text-amber-100"
+            )}
+          >
+            {formatSceneTagLabel(tag)}
+          </Badge>
+        ))}
       </div>
 
       <div className="flex items-start justify-between gap-3">
@@ -80,7 +86,20 @@ export function WordDetailPanel({
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-muted-foreground">例文（英語）</p>
-            <ExampleCopyButton word={word} />
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 rounded-lg px-2 text-xs"
+                aria-label="例文を読み上げ"
+                onClick={() => speakEnglish(word.exampleEn!)}
+              >
+                <Volume2 className="mr-1 h-3.5 w-3.5" aria-hidden />
+                例文を聞く
+              </Button>
+              <ExampleCopyButton word={word} />
+            </div>
           </div>
           <p className="text-sm font-medium leading-relaxed text-foreground">
             {ex.found ? (

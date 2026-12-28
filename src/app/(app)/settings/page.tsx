@@ -10,8 +10,15 @@ import { Separator } from "@/components/ui/separator";
 import { Screen } from "@/components/app/screen";
 import { HelpHint, HelpSection } from "@/components/app/help-hint";
 import { cn, focusRingLink } from "@/lib/utils";
-import { getPreferences, setPreferences, type AppPreferences } from "@/lib/preferences";
+import {
+  getPreferences,
+  setPreferences,
+  SPEECH_RATE_PRESETS,
+  isSpeechRatePreset,
+  type AppPreferences,
+} from "@/lib/preferences";
 import { difficultyLabel, type WordDifficulty } from "@/lib/word-meta";
+import { speakEnglish } from "@/lib/speak";
 import { COLOR_PRESETS } from "@/lib/color-presets";
 import { clearAllLocalData, exportBackup, importBackup } from "@/lib/backup";
 import { toast } from "sonner";
@@ -290,11 +297,11 @@ export default function SettingsPage() {
                 </p>
               </HelpSection>
               <HelpSection
-                title="問題表示時に英語を自動再生"
-                note="和→英では出題中は読み上げません。英→和モードのときだけ有効です。"
+                title="英語の自動再生"
+                note="英→和では出題時と回答後、和→英では回答後のみ読み上げます。"
               >
                 <p>
-                  4択が表示されたタイミングで、英単語を1回だけ読み上げます（既定はオフ）。公共の場や長時間の学習では音量にご注意ください。
+                  英単語を自動で読み上げます（既定はオフ）。英→和では4択表示時と回答後、和→英では答え合わせのタイミングで再生します。公共の場や長時間の学習では音量にご注意ください。
                 </p>
               </HelpSection>
               <HelpSection title="出題する難易度">
@@ -322,7 +329,7 @@ export default function SettingsPage() {
           <div className="space-y-3">
             <p className="text-sm font-medium leading-snug">出題する難易度</p>
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              レベルは複数選べます。未登録の語は語長・品詞から推定します。
+              レベルは複数選べます。データに難易度が無い語だけ語長・品詞から推定します。
             </p>
             {([1, 2, 3] as const).map((level) => (
               <div key={level} className="flex items-center justify-between gap-3">
@@ -341,6 +348,24 @@ export default function SettingsPage() {
           </div>
           <Separator />
           <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-1">
+              <span className="text-sm font-medium leading-snug">生活・娯楽語も出題する</span>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                オフのときはビジネス場面の語を優先（本番対策トラック）。
+              </p>
+            </div>
+            <Switch
+              size="lg"
+              className="shrink-0"
+              checked={prefs?.includeDailyVocab ?? false}
+              disabled={prefs == null}
+              onCheckedChange={(checked) =>
+                void updatePrefs({ includeDailyVocab: Boolean(checked) })
+              }
+            />
+          </div>
+          <Separator />
+          <div className="flex items-center justify-between gap-3">
             <span className="min-w-0 flex-1 text-sm font-medium leading-snug">例文を表示する</span>
             <Switch
               size="lg"
@@ -353,7 +378,7 @@ export default function SettingsPage() {
           <Separator />
           <div className="flex items-center justify-between gap-3">
             <span className="min-w-0 flex-1 text-sm font-medium leading-snug">
-              問題表示時に英語を自動再生
+              英語を自動再生
             </span>
             <Switch
               size="lg"
@@ -362,6 +387,44 @@ export default function SettingsPage() {
               disabled={prefs == null}
               onCheckedChange={(checked) => void updatePrefs({ autoSpeakEnglish: Boolean(checked) })}
             />
+          </div>
+          <Separator />
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 space-y-1">
+                <p className="text-sm font-medium leading-snug">読み上げ速度</p>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  単語・例文の英語読み上げに使います。
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="shrink-0 rounded-lg"
+                disabled={prefs == null}
+                onClick={() => speakEnglish("Please submit the report by Friday.")}
+              >
+                試聴
+              </Button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {SPEECH_RATE_PRESETS.map((p) => {
+                const active = isSpeechRatePreset(prefs?.speechRate ?? 1, p.value);
+                return (
+                  <Button
+                    key={p.value}
+                    type="button"
+                    variant={active ? "default" : "outline"}
+                    className="h-11 rounded-xl text-sm"
+                    disabled={prefs == null}
+                    onClick={() => void updatePrefs({ speechRate: p.value })}
+                  >
+                    {p.label}
+                  </Button>
+                );
+              })}
+            </div>
           </div>
           <Separator />
           <div className="flex items-center justify-between gap-3">

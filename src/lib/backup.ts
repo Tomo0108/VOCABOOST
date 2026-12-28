@@ -2,12 +2,18 @@ import { del } from "idb-keyval";
 import { getProgress, type WordProgress } from "@/lib/progress";
 import { getPreferences, setPreferences, type AppPreferences } from "@/lib/preferences";
 import { setStored } from "@/lib/storage";
+import {
+  getMistakes,
+  replaceMistakes,
+  type MistakeEntry,
+} from "@/lib/mistakes";
 
 /** 進捗・設定・アクティビティ・セッション中断（各モジュールと同一文字列） */
 const CLEAR_KEYS = [
   "vocaboost.progress.v1",
   "vocaboost.prefs.v1",
   "vocaboost.activity.v1",
+  "vocaboost.mistakes.v1",
   "vocaboost.session.checkpoint.v1",
 ] as const;
 
@@ -24,19 +30,25 @@ type BackupPayload = {
   exportedAt: string;
   progress: WordProgress;
   preferences: AppPreferences;
+  /** 任意（旧バックアップには無い） */
+  mistakes?: MistakeEntry[];
 };
 
 /** progress.ts と同一（バックアップ検証用） */
 const PROGRESS_KEY = "vocaboost.progress.v1";
 
 export async function exportBackup(): Promise<string> {
-  const progress = await getProgress();
-  const preferences = await getPreferences();
+  const [progress, preferences, mistakes] = await Promise.all([
+    getProgress(),
+    getPreferences(),
+    getMistakes(),
+  ]);
   const payload: BackupPayload = {
     version: 1,
     exportedAt: new Date().toISOString(),
     progress,
     preferences,
+    mistakes,
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -49,6 +61,9 @@ export async function importBackup(json: string): Promise<{ wordCount: number }>
   await setStored(PROGRESS_KEY, data.progress);
   if (data.preferences) {
     await setPreferences(data.preferences);
+  }
+  if (Array.isArray(data.mistakes)) {
+    await replaceMistakes(data.mistakes);
   }
   return { wordCount: Object.keys(data.progress).length };
 }

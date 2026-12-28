@@ -15,12 +15,19 @@ export type AppPreferences = {
   compactSchedule: boolean;
   /** 和訳展開時に例文ブロックを出す */
   showExample: boolean;
-  /** 学習セッションで問題（4択）表示時に英語を自動読み上げ（既定はオフ） */
+  /** 学習セッションで英語を自動読み上げ（出題時・回答後。既定はオフ） */
   autoSpeakEnglish: boolean;
   /** 学習セッションの問題文で品詞を表示する */
   showPartOfSpeechInQuestion: boolean;
   /** 出題する難易度（1=やさしい … 3=むずかしい）。未指定の語は語長・品詞から推定 */
   difficultyLevels: WordDifficulty[];
+  /**
+   * 生活・娯楽寄りの語（tags に daily）も出題する。
+   * 既定はオフ＝ビジネス／本番対策トラックのみ。
+   */
+  includeDailyVocab: boolean;
+  /** 英語読み上げ速度（0.7 / 1 / 1.25 など） */
+  speechRate: number;
 };
 
 const DEFAULTS: AppPreferences = {
@@ -30,6 +37,8 @@ const DEFAULTS: AppPreferences = {
   autoSpeakEnglish: false,
   showPartOfSpeechInQuestion: true,
   difficultyLevels: [1, 2, 3],
+  includeDailyVocab: false,
+  speechRate: 1,
 };
 
 function normalizeDifficultyLevels(raw: unknown): WordDifficulty[] {
@@ -42,13 +51,30 @@ function normalizeDifficultyLevels(raw: unknown): WordDifficulty[] {
   return [...set].sort((a, b) => a - b);
 }
 
+function normalizeSpeechRate(raw: unknown): number {
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n)) return 1;
+  return Math.max(0.5, Math.min(1.5, Math.round(n * 100) / 100));
+}
+
 function normalizePreferences(raw: Partial<AppPreferences>): AppPreferences {
   const colorPreset =
     raw.colorPreset != null && isColorPresetId(raw.colorPreset)
       ? raw.colorPreset
       : DEFAULT_COLOR_PRESET_ID;
   const difficultyLevels = normalizeDifficultyLevels(raw.difficultyLevels);
-  return { ...DEFAULTS, ...raw, colorPreset, difficultyLevels };
+  const includeDailyVocab = Boolean(raw.includeDailyVocab);
+  const speechRate = normalizeSpeechRate(
+    raw.speechRate !== undefined ? raw.speechRate : DEFAULTS.speechRate
+  );
+  return {
+    ...DEFAULTS,
+    ...raw,
+    colorPreset,
+    difficultyLevels,
+    includeDailyVocab,
+    speechRate,
+  };
 }
 
 export async function getPreferences(): Promise<AppPreferences> {
@@ -66,4 +92,14 @@ export async function setPreferences(
     window.dispatchEvent(new Event("vocaboost:prefs-updated"));
   }
   return next;
+}
+
+export const SPEECH_RATE_PRESETS = [
+  { value: 0.75, label: "ゆっくり" },
+  { value: 1, label: "ふつう" },
+  { value: 1.25, label: "はやい" },
+] as const;
+
+export function isSpeechRatePreset(rate: number, preset: number): boolean {
+  return Math.abs(rate - preset) < 0.02;
 }

@@ -9,11 +9,19 @@ import { Screen } from "@/components/app/screen";
 import { Badge } from "@/components/ui/badge";
 import { getAllWords, type ToeicWord } from "@/lib/vocab";
 import { getDueWordIds, getProgress } from "@/lib/progress";
+import { getPreferences } from "@/lib/preferences";
 import {
   WORD_CATEGORY_IDS,
   WORD_CATEGORY_LABELS,
   type WordCategoryId,
+  SCENE_TAG_IDS,
+  SCENE_TAG_LABELS,
+  type SceneTagId,
   getWordCategoryId,
+  getSceneTagLabels,
+  filterWordsByTrack,
+  filterWordsByScene,
+  isSceneTagId,
 } from "@/lib/word-meta";
 import { BookOpen, ChevronRight, Search } from "lucide-react";
 import { cn, focusRingLink } from "@/lib/utils";
@@ -28,19 +36,28 @@ export function WordsListClient() {
     categoryParam && WORD_CATEGORY_IDS.includes(categoryParam as WordCategoryId)
       ? categoryParam
       : "all";
+  const sceneParam = sp.get("scene");
+  const safeScene: SceneTagId | "all" =
+    sceneParam && isSceneTagId(sceneParam) ? sceneParam : "all";
 
   const [dueSet, setDueSet] = useState<Set<string> | null>(null);
   const [learnedSet, setLearnedSet] = useState<Set<string> | null>(null);
+  const [includeDaily, setIncludeDaily] = useState(false);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const [dueIds, progress] = await Promise.all([getDueWordIds(), getProgress()]);
+      const [dueIds, progress, prefs] = await Promise.all([
+        getDueWordIds(),
+        getProgress(),
+        getPreferences(),
+      ]);
       if (cancelled) return;
       setDueSet(new Set(dueIds));
       setLearnedSet(new Set(Object.keys(progress)));
+      setIncludeDaily(prefs.includeDailyVocab);
       setLoading(false);
     })();
     return () => {
@@ -53,7 +70,8 @@ export function WordsListClient() {
   const searchNorm = search.trim().toLowerCase();
 
   const filtered = useMemo(() => {
-    let list: ToeicWord[] = allWords;
+    let list: ToeicWord[] = filterWordsByTrack(allWords, includeDaily);
+    list = filterWordsByScene(list, safeScene);
     if (filter === "due" && dueSet) {
       list = list.filter((w) => dueSet.has(w.id));
     } else if (filter === "learned" && learnedSet) {
@@ -70,7 +88,16 @@ export function WordsListClient() {
       });
     }
     return list.sort((a, b) => a.term.localeCompare(b.term));
-  }, [allWords, filter, dueSet, learnedSet, safeCategory, searchNorm]);
+  }, [
+    allWords,
+    filter,
+    dueSet,
+    learnedSet,
+    safeCategory,
+    safeScene,
+    includeDaily,
+    searchNorm,
+  ]);
 
   const title =
     filter === "due"
@@ -79,20 +106,33 @@ export function WordsListClient() {
         ? "学習済み"
         : "収録単語";
 
-  const buildHref = (next: { filter?: ListFilter; category?: WordCategoryId | "all" }) => {
+  const buildHref = (next: {
+    filter?: ListFilter;
+    category?: WordCategoryId | "all";
+    scene?: SceneTagId | "all";
+  }) => {
     const p = new URLSearchParams();
     const f = next.filter !== undefined ? next.filter : filter;
     if (f !== "all") p.set("filter", f);
     const c = next.category !== undefined ? next.category : safeCategory;
     if (c !== "all") p.set("category", c);
+    const s = next.scene !== undefined ? next.scene : safeScene;
+    if (s !== "all") p.set("scene", s);
     const q = p.toString();
     return q ? `/words?${q}` : "/words";
   };
 
+  const subtitleParts = [
+    title,
+    safeScene !== "all" ? SCENE_TAG_LABELS[safeScene] : null,
+    safeCategory !== "all" ? WORD_CATEGORY_LABELS[safeCategory] : null,
+    includeDaily ? null : "ビジネス優先",
+  ].filter(Boolean);
+
   return (
     <Screen
       title="単語一覧"
-      subtitle={`${title}${safeCategory !== "all" ? ` · ${WORD_CATEGORY_LABELS[safeCategory]}` : ""}`}
+      subtitle={subtitleParts.join(" · ")}
       icon={<BookOpen className="h-5 w-5" />}
       backHref="/"
     >
@@ -106,7 +146,7 @@ export function WordsListClient() {
         ).map(({ id, label }) => (
           <Link
             key={id}
-            href={buildHref({ filter: id === "all" ? "all" : id, category: safeCategory })}
+            href={buildHref({ filter: id === "all" ? "all" : id })}
             className={cn(
               focusRingLink,
               "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
@@ -118,6 +158,39 @@ export function WordsListClient() {
             {label}
           </Link>
         ))}
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-xs font-medium text-muted-foreground">使用ケース</p>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={buildHref({ scene: "all" })}
+            className={cn(
+              focusRingLink,
+              "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+              safeScene === "all"
+                ? "border-primary bg-primary/15 text-primary"
+                : "border-border/80 bg-card text-muted-foreground hover:bg-muted/60"
+            )}
+          >
+            すべて
+          </Link>
+          {SCENE_TAG_IDS.filter((id) => includeDaily || id !== "daily").map((sid) => (
+            <Link
+              key={sid}
+              href={buildHref({ scene: sid })}
+              className={cn(
+                focusRingLink,
+                "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                safeScene === sid
+                  ? "border-primary bg-primary/15 text-primary"
+                  : "border-border/80 bg-card text-muted-foreground hover:bg-muted/60"
+              )}
+            >
+              {SCENE_TAG_LABELS[sid]}
+            </Link>
+          ))}
+        </div>
       </div>
 
       <div className="space-y-2">
@@ -194,6 +267,14 @@ export function WordsListClient() {
                       <p className="line-clamp-1 text-xs text-muted-foreground">
                         {w.meaningJa}
                       </p>
+                      {(() => {
+                        const cases = getSceneTagLabels(w);
+                        return cases.length > 0 ? (
+                          <p className="mt-0.5 text-[10px] text-muted-foreground">
+                            {cases.join(" · ")}
+                          </p>
+                        ) : null;
+                      })()}
                     </div>
                     <Badge variant="outline" className="shrink-0 text-[10px] font-normal">
                       {WORD_CATEGORY_LABELS[getWordCategoryId(w)]}
