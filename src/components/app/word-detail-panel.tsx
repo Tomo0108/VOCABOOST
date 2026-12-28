@@ -3,9 +3,8 @@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { splitExampleAroundTerm } from "@/lib/example-svoc";
 import type { ToeicWord } from "@/lib/vocab";
-import { ExampleCopyButton } from "@/components/app/example-copy-button";
+import { ExampleBlock } from "@/components/app/example-block";
 import { IpaLine } from "@/components/app/ipa-line";
 import {
   difficultyLabel,
@@ -25,11 +24,6 @@ export function WordDetailPanel({
   className?: string;
 }) {
   const correctMeaning = word.meaningJa?.trim() || "—";
-  const ex = splitExampleAroundTerm(
-    word.exampleEn ?? "",
-    word.term,
-    word.partOfSpeech
-  );
   const d = getWordDifficulty(word);
   const scenes = getSceneTags(word);
 
@@ -55,9 +49,9 @@ export function WordDetailPanel({
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <h1 className="break-words text-3xl font-semibold tracking-tight text-foreground">
+          <h2 className="break-words text-3xl font-semibold tracking-tight text-foreground">
             {word.term}
-          </h1>
+          </h2>
           <IpaLine ipa={word.ipa} />
           {word.partOfSpeech ? (
             <PartOfSpeechDisplay partOfSpeech={word.partOfSpeech} size="lg" />
@@ -82,50 +76,7 @@ export function WordDetailPanel({
         <p className="font-medium text-foreground">{correctMeaning}</p>
       </div>
 
-      {word.exampleEn ? (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-muted-foreground">例文（英語）</p>
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-8 rounded-lg px-2 text-xs"
-                aria-label="例文を読み上げ"
-                onClick={() => speakEnglish(word.exampleEn!)}
-              >
-                <Volume2 className="mr-1 h-3.5 w-3.5" aria-hidden />
-                例文を聞く
-              </Button>
-              <ExampleCopyButton word={word} />
-            </div>
-          </div>
-          <p className="text-sm font-medium leading-relaxed text-foreground">
-            {ex.found ? (
-              <>
-                {ex.before}
-                <mark
-                  className={cn(
-                    "rounded-md px-1 py-0.5 font-semibold",
-                    "bg-amber-400/35 text-amber-950 dark:bg-amber-400/25 dark:text-amber-50"
-                  )}
-                >
-                  {ex.match}
-                </mark>
-                {ex.after}
-              </>
-            ) : (
-              word.exampleEn
-            )}
-          </p>
-          {word.exampleJa ? (
-            <p className="text-sm leading-relaxed text-muted-foreground">{word.exampleJa}</p>
-          ) : null}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">この単語には例文が登録されていません。</p>
-      )}
+      <ExampleBlock word={word} />
     </div>
   );
 }

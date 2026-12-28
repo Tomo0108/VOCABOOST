@@ -306,7 +306,7 @@ export default function SettingsPage() {
               </HelpSection>
               <HelpSection title="出題する難易度">
                 <p>
-                  新規・ミックス・復習の各モードで、選んだレベルに合う単語だけが出題候補になります。データに明示がない語は、語の長さや品詞からおおまかにレベルを付けています。
+                  新規・ミックス・復習の各モードで、選んだレベルの単語だけを出題します。外したレベルの単語は、復習の件数にも含まれません。
                 </p>
               </HelpSection>
             </HelpHint>
@@ -318,6 +318,7 @@ export default function SettingsPage() {
               復習間隔を短くする
             </span>
             <Switch
+              aria-label="復習間隔を短くする"
               size="lg"
               className="shrink-0"
               checked={prefs?.compactSchedule ?? false}
@@ -329,7 +330,7 @@ export default function SettingsPage() {
           <div className="space-y-3">
             <p className="text-sm font-medium leading-snug">出題する難易度</p>
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              レベルは複数選べます。データに難易度が無い語だけ語長・品詞から推定します。
+              複数選べます。復習にも反映されます。
             </p>
             {([1, 2, 3] as const).map((level) => (
               <div key={level} className="flex items-center justify-between gap-3">
@@ -337,6 +338,7 @@ export default function SettingsPage() {
                   {difficultyLabel(level)}
                 </span>
                 <Switch
+                  aria-label={difficultyLabel(level)}
                   size="lg"
                   className="shrink-0"
                   checked={prefs?.difficultyLevels?.includes(level) ?? true}
@@ -355,6 +357,7 @@ export default function SettingsPage() {
               </p>
             </div>
             <Switch
+              aria-label="生活・娯楽語も出題する"
               size="lg"
               className="shrink-0"
               checked={prefs?.includeDailyVocab ?? false}
@@ -366,8 +369,9 @@ export default function SettingsPage() {
           </div>
           <Separator />
           <div className="flex items-center justify-between gap-3">
-            <span className="min-w-0 flex-1 text-sm font-medium leading-snug">例文を表示する</span>
+            <span className="min-w-0 flex-1 text-sm font-medium leading-snug">回答後に例文を表示する</span>
             <Switch
+              aria-label="例文を表示する"
               size="lg"
               className="shrink-0"
               checked={prefs?.showExample ?? true}
@@ -381,6 +385,7 @@ export default function SettingsPage() {
               英語を自動再生
             </span>
             <Switch
+              aria-label="英語を自動再生"
               size="lg"
               className="shrink-0"
               checked={prefs?.autoSpeakEnglish ?? false}
@@ -430,6 +435,7 @@ export default function SettingsPage() {
           <div className="flex items-center justify-between gap-3">
             <span className="min-w-0 flex-1 text-sm font-medium leading-snug">問題文に品詞を表示</span>
             <Switch
+              aria-label="問題文に品詞を表示"
               size="lg"
               className="shrink-0"
               checked={prefs?.showPartOfSpeechInQuestion ?? true}

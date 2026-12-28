@@ -35,6 +35,10 @@ export async function getActivityBuckets(): Promise<ActivityBuckets> {
   return raw?.buckets ?? {};
 }
 
+export async function replaceActivityBuckets(buckets: ActivityBuckets): Promise<void> {
+  await setStored(KEY, { buckets });
+}
+
 /** その日（ローカル日付）に解いた問題数の合計 */
 export function sumSolvedOnDay(
   buckets: ActivityBuckets,

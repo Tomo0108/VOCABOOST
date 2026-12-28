@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn, focusRingLink } from "@/lib/utils";
 import { Screen } from "@/components/app/screen";
+import { StudySetup } from "@/components/app/study-setup";
 import { HelpHint, HelpSection } from "@/components/app/help-hint";
-import { BookOpen, NotebookPen, RotateCcw, Sparkles } from "lucide-react";
+import { BookOpen, ChevronRight, NotebookPen } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getActivityBuckets, type ActivityBuckets } from "@/lib/activity";
 import { countTodaysMistakes } from "@/lib/mistakes";
@@ -17,10 +17,7 @@ import { countTodaysMistakes } from "@/lib/mistakes";
 /* ------------------------------------------------------------------ */
 
 const WEEKDAY_JA = ["日", "月", "火", "水", "木", "金", "土"] as const;
-const MONTH_EN = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-] as const;
+const MONTH_JA = Array.from({ length: 12 }, (_, i) => `${i + 1}月`);
 const HOUR_SPAN = 3;
 const TIME_ROWS = Math.ceil(24 / HOUR_SPAN); // 8
 
@@ -161,7 +158,7 @@ function buildMonth(buckets: ActivityBuckets, now: Date): MonthGrid {
       total += v;
     }
   }
-  return { monthName: MONTH_EN[month], colDates, rows: TIME_ROWS, cells, total };
+  return { monthName: MONTH_JA[month], colDates, rows: TIME_ROWS, cells, total };
 }
 
 type YearGrid = {
@@ -193,14 +190,14 @@ function buildYear(buckets: ActivityBuckets, now: Date): YearGrid {
   for (let w = 0; w < weeks.length; w++) {
     const mon = weeks[w][0];
     if (mon.getMonth() !== lastMonth && mon.getFullYear() === year) {
-      monthLabels.push({ weekIdx: w, label: MONTH_EN[mon.getMonth()] });
+      monthLabels.push({ weekIdx: w, label: MONTH_JA[mon.getMonth()] });
       lastMonth = mon.getMonth();
     }
     for (const d of weeks[w]) {
       if (d.getDate() === 1 && d.getFullYear() === year && d.getMonth() !== lastMonth) {
         const wIdx = w;
         if (!monthLabels.some((ml) => ml.weekIdx === wIdx)) {
-          monthLabels.push({ weekIdx: wIdx, label: MONTH_EN[d.getMonth()] });
+          monthLabels.push({ weekIdx: wIdx, label: MONTH_JA[d.getMonth()] });
         }
         lastMonth = d.getMonth();
       }
@@ -229,7 +226,7 @@ function Legend() {
   return (
     <div className="mt-2 flex flex-col items-end gap-0.5 text-[11px] text-muted-foreground">
       <div className="flex items-center gap-1.5">
-        <span>Less</span>
+        <span>少</span>
         {([0, 1, 2, 3, 4] as const).map((lv) => (
           <div
             key={lv}
@@ -237,7 +234,7 @@ function Legend() {
             aria-hidden
           />
         ))}
-        <span>More</span>
+        <span>多</span>
       </div>
       <span className="text-[10px] opacity-90">（期間内の最大に対する割合）</span>
     </div>
@@ -253,6 +250,7 @@ function TimeLabels({ cellPx, gapPx }: { cellPx: number; gapPx: number }) {
     <div
       className="mr-1 grid shrink-0 text-right text-[10px] text-muted-foreground"
       style={{
+        width: 24,
         gridTemplateRows: `repeat(${TIME_ROWS}, ${cellPx}px)`,
         rowGap: `${gapPx}px`,
       }}
@@ -364,116 +362,27 @@ export default function StudyPage() {
   return (
     <Screen title="学習" icon={<BookOpen className="h-5 w-5" />}>
       <Card className="rounded-2xl border border-border/80 bg-card shadow-sm">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base font-semibold">
-            <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-            クイックスタート
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Link
-            href="/study/session?mode=new&n=10"
-            className={cn(
-              buttonVariants({ size: "lg" }),
-              focusRingLink,
-              "h-14 rounded-2xl shadow-sm transition-colors"
-            )}
-          >
-            新規 10単語
-          </Link>
-          <Link
-            href="/study/session?mode=mix&n=10&offset=0"
-            className={cn(
-              buttonVariants({ size: "lg", variant: "secondary" }),
-              focusRingLink,
-              "h-14 rounded-2xl shadow-sm transition-colors"
-            )}
-          >
-            ミックス 10単語
-          </Link>
-          <Link
-            href="/study/session?mode=mix&n=10&offset=0&dir=ja-en"
-            className={cn(
-              buttonVariants({ size: "lg", variant: "outline" }),
-              focusRingLink,
-              "col-span-2 h-14 rounded-2xl shadow-sm transition-colors sm:col-span-1"
-            )}
-          >
-            和→英 10単語
-          </Link>
-          {todayMistakes > 0 ? (
-            <Link
-              href={`/study/session?mode=mistakes&n=${Math.min(todayMistakes, 30)}`}
-              className={cn(
-                buttonVariants({ size: "lg", variant: "outline" }),
-                focusRingLink,
-                "col-span-2 h-14 rounded-2xl border-destructive/40 text-destructive shadow-sm transition-colors hover:bg-destructive/5 sm:col-span-1"
-              )}
-            >
-              <RotateCcw className="mr-2 h-4 w-4" aria-hidden />
-              今日の間違い {todayMistakes} 語
-            </Link>
-          ) : null}
-          <Link
-            href="/mistakes"
-            className={cn(
-              buttonVariants({ size: "lg", variant: "outline" }),
-              focusRingLink,
-              "col-span-2 h-14 rounded-2xl shadow-sm transition-colors sm:col-span-1"
-            )}
-          >
-            <NotebookPen className="mr-2 h-4 w-4" aria-hidden />
-            間違いノート
-          </Link>
+        <CardContent>
+          <StudySetup />
         </CardContent>
       </Card>
 
-      <Card className="rounded-2xl border border-border/80 bg-card shadow-sm">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold leading-snug text-foreground">
-            語数を変えて始める
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {([5, 15, 20] as const).map((n) => (
-            <div key={n} className="space-y-2">
-              <p className="text-[11px] font-medium tabular-nums text-muted-foreground">{n}語</p>
-              <div className="grid grid-cols-3 gap-2">
-                <Link
-                  href={`/study/session?mode=new&n=${n}`}
-                  className={cn(
-                    buttonVariants({ size: "sm" }),
-                    focusRingLink,
-                    "h-11 rounded-xl shadow-sm"
-                  )}
-                >
-                  新規
-                </Link>
-                <Link
-                  href={`/study/session?mode=mix&n=${n}&offset=0`}
-                  className={cn(
-                    buttonVariants({ size: "sm", variant: "secondary" }),
-                    focusRingLink,
-                    "h-11 rounded-xl shadow-sm"
-                  )}
-                >
-                  ミックス
-                </Link>
-                <Link
-                  href={`/study/session?mode=mix&n=${n}&offset=0&dir=ja-en`}
-                  className={cn(
-                    buttonVariants({ size: "sm", variant: "outline" }),
-                    focusRingLink,
-                    "h-11 rounded-xl shadow-sm"
-                  )}
-                >
-                  和→英
-                </Link>
-              </div>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      <Link
+        href="/mistakes"
+        className={cn(
+          focusRingLink,
+          "flex min-h-14 items-center gap-3 rounded-2xl border border-border/80 bg-card px-4 text-sm font-semibold shadow-sm transition-colors hover:bg-muted/50"
+        )}
+      >
+        <NotebookPen className="size-5 text-muted-foreground" aria-hidden />
+        <span className="flex-1">間違いノート</span>
+        {todayMistakes > 0 ? (
+          <span className="text-xs font-semibold text-destructive tabular-nums">
+            今日 {todayMistakes} 単語
+          </span>
+        ) : null}
+        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+      </Link>
 
       {/* ==================== 学習記録 ==================== */}
       <Card
@@ -498,7 +407,7 @@ export default function StudyPage() {
               </HelpSection>
               <HelpSection title="集計の単位">
                 <p>
-                  週間は<strong>曜日×時間帯</strong>のマス、月間・年間は<strong>日付</strong>ごとのマスに集計しています。
+                  週間と月間は<strong>日付×3時間ごと</strong>のマス、年間は<strong>日付</strong>ごとのマスに集計しています。
                 </p>
               </HelpSection>
             </HelpHint>
@@ -672,6 +581,7 @@ export default function StudyPage() {
                   <div
                     className="mr-1 grid shrink-0 text-right text-[10px] text-muted-foreground"
                     style={{
+                      width: 18,
                       gridTemplateRows: `repeat(7, ${yCell}px)`,
                       rowGap: `${yGap}px`,
                     }}

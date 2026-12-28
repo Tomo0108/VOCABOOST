@@ -1,8 +1,12 @@
 import { getStored, setStored } from "@/lib/storage";
-import { applyRating, initialSrsState, type Rating, type SrsState } from "@/lib/srs";
-import { getAllWords } from "@/lib/vocab";
-import { filterWordsByTrack } from "@/lib/word-meta";
-import { getPreferences } from "@/lib/preferences";
+import { nextSrsState, type Rating, type SrsState } from "@/lib/srs";
+import { getAllWords, getWordById, type ToeicWord } from "@/lib/vocab";
+import {
+  filterWordsByDifficulty,
+  filterWordsByTrack,
+  type WordDifficulty,
+} from "@/lib/word-meta";
+import { getPreferences, type AppPreferences } from "@/lib/preferences";
 
 export type WordProgress = Record<string, SrsState>;
 
@@ -12,17 +16,31 @@ export async function getProgress(): Promise<WordProgress> {
   return await getStored<WordProgress>(KEY, {});
 }
 
+/**
+ * いま復習できる単語（期限の古い順）。
+ * ホーム・復習ページの件数と、実際の出題がずれないように必ずここを通す。
+ */
+export function selectDueWords(
+  progress: WordProgress,
+  prefs: Pick<AppPreferences, "includeDailyVocab" | "difficultyLevels">,
+  levels: readonly WordDifficulty[] = prefs.difficultyLevels,
+  now = Date.now()
+): ToeicWord[] {
+  const due = Object.entries(progress)
+    .filter(([, s]) => (s?.dueAt ?? 0) <= now)
+    .sort((a, b) => (a[1].dueAt ?? 0) - (b[1].dueAt ?? 0))
+    .map(([id]) => getWordById(id))
+    .filter((w): w is ToeicWord => Boolean(w));
+  return filterWordsByDifficulty(filterWordsByTrack(due, prefs.includeDailyVocab), levels);
+}
+
 /** ホームなど用の集計（クライアント側ストレージ前提） */
-export async function getHomeStats(now = Date.now()) {
+export async function getHomeStats() {
   const [progress, prefs] = await Promise.all([getProgress(), getPreferences()]);
-  const dueIds = await getDueWordIds(now);
   const trackWords = filterWordsByTrack(getAllWords(), prefs.includeDailyVocab);
-  const trackIds = new Set(trackWords.map((w) => w.id));
-  const dueInTrack = dueIds.filter((id) => trackIds.has(id));
-  const touchedInTrack = Object.keys(progress).filter((id) => trackIds.has(id));
   return {
-    dueCount: dueInTrack.length,
-    touchedCount: touchedInTrack.length,
+    dueCount: selectDueWords(progress, prefs).length,
+    touchedCount: trackWords.filter((w) => progress[w.id]).length,
     listWordCount: trackWords.length,
   };
 }
@@ -32,28 +50,8 @@ export async function rateWord(
   rating: Rating,
   opts?: { compactSchedule?: boolean }
 ): Promise<SrsState> {
-  const now = Date.now();
   const progress = await getProgress();
-  const prev = progress[wordId] ?? initialSrsState();
-  let next = applyRating(prev, rating, now);
-  if (opts?.compactSchedule && rating !== "again" && next.intervalDays > 0) {
-    const scaled = Math.max(0.25, next.intervalDays * 0.68);
-    next = {
-      ...next,
-      intervalDays: scaled,
-      dueAt: now + scaled * 24 * 60 * 60 * 1000,
-    };
-  }
-  progress[wordId] = next;
-  await setStored(KEY, progress);
+  const next = nextSrsState(progress[wordId], rating, opts);
+  await setStored(KEY, { ...progress, [wordId]: next });
   return next;
 }
-
-export async function getDueWordIds(now = Date.now()): Promise<string[]> {
-  const progress = await getProgress();
-  return Object.entries(progress)
-    .filter(([, s]) => (s?.dueAt ?? 0) <= now)
-    .sort((a, b) => (a[1].dueAt ?? 0) - (b[1].dueAt ?? 0))
-    .map(([id]) => id);
-}
-

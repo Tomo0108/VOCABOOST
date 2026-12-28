@@ -1,8 +1,9 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getWordById } from "@/lib/vocab";
-import WordDetailClient from "./word-detail-client";
+import { wordHref } from "@/lib/word-meta";
 
-export default async function WordDetailPage({
+/** 以前の URL（/words/単語ID）からの転送 */
+export default async function LegacyWordPage({
   params,
 }: {
   params: Promise<{ wordId: string }>;
@@ -10,5 +11,5 @@ export default async function WordDetailPage({
   const { wordId } = await params;
   const word = getWordById(decodeURIComponent(wordId));
   if (!word) notFound();
-  return <WordDetailClient word={word} />;
+  redirect(wordHref(word.id));
 }

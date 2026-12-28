@@ -14,7 +14,7 @@ export function IpaLine({
   return (
     <p
       className={cn(
-        "font-mono text-muted-foreground",
+        "font-ipa text-muted-foreground",
         size === "sm" ? "text-xs" : "text-sm",
         className
       )}

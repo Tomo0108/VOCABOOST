@@ -3,6 +3,11 @@ import { getProgress, type WordProgress } from "@/lib/progress";
 import { getPreferences, setPreferences, type AppPreferences } from "@/lib/preferences";
 import { setStored } from "@/lib/storage";
 import {
+  getActivityBuckets,
+  replaceActivityBuckets,
+  type ActivityBuckets,
+} from "@/lib/activity";
+import {
   getMistakes,
   replaceMistakes,
   type MistakeEntry,
@@ -14,6 +19,8 @@ const CLEAR_KEYS = [
   "vocaboost.prefs.v1",
   "vocaboost.activity.v1",
   "vocaboost.mistakes.v1",
+  "vocaboost.retry-queue.v1",
+  "vocaboost.study-setup.v1",
   "vocaboost.session.checkpoint.v1",
 ] as const;
 
@@ -32,16 +39,19 @@ type BackupPayload = {
   preferences: AppPreferences;
   /** 任意（旧バックアップには無い） */
   mistakes?: MistakeEntry[];
+  /** 任意（学習記録・連続日数。旧バックアップには無い） */
+  activity?: ActivityBuckets;
 };
 
 /** progress.ts と同一（バックアップ検証用） */
 const PROGRESS_KEY = "vocaboost.progress.v1";
 
 export async function exportBackup(): Promise<string> {
-  const [progress, preferences, mistakes] = await Promise.all([
+  const [progress, preferences, mistakes, activity] = await Promise.all([
     getProgress(),
     getPreferences(),
     getMistakes(),
+    getActivityBuckets(),
   ]);
   const payload: BackupPayload = {
     version: 1,
@@ -49,13 +59,18 @@ export async function exportBackup(): Promise<string> {
     progress,
     preferences,
     mistakes,
+    activity,
   };
   return JSON.stringify(payload, null, 2);
 }
 
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
 export async function importBackup(json: string): Promise<{ wordCount: number }> {
-  const data = JSON.parse(json) as BackupPayload;
-  if (data.version !== 1 || typeof data.progress !== "object") {
+  const data = JSON.parse(json) as BackupPayload | null;
+  if (!data || data.version !== 1 || !isRecord(data.progress)) {
     throw new Error("対応していない形式です");
   }
   await setStored(PROGRESS_KEY, data.progress);
@@ -64,6 +79,9 @@ export async function importBackup(json: string): Promise<{ wordCount: number }>
   }
   if (Array.isArray(data.mistakes)) {
     await replaceMistakes(data.mistakes);
+  }
+  if (isRecord(data.activity)) {
+    await replaceActivityBuckets(data.activity as ActivityBuckets);
   }
   return { wordCount: Object.keys(data.progress).length };
 }

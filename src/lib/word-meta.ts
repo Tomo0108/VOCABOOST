@@ -150,3 +150,8 @@ export function filterWordsByScene(
   if (scene === "all") return words;
   return words.filter((w) => getSceneTags(w).includes(scene));
 }
+
+/** 単語詳細ページの URL */
+export function wordHref(wordId: string): string {
+  return `/words/detail?id=${encodeURIComponent(wordId)}`;
+}

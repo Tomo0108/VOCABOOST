@@ -98,6 +98,9 @@ export function reshuffleRemainingForDifficulty(
   const last = sessionResults.slice(-5);
   const rate = last.filter((r) => r.wasCorrect).length / Math.max(1, last.length);
   if (rate < th) return words;
+  // 間違えて再出題待ちの語があるときは、間を空けた位置を崩さない
+  const answered = new Set(words.slice(0, nextIndex).map((w) => w.id));
+  if (words.slice(nextIndex).some((w) => answered.has(w.id))) return words;
   const head = words.slice(0, nextIndex);
   const tail = weightedShuffleByDifficulty(words.slice(nextIndex), true);
   return [...head, ...tail];

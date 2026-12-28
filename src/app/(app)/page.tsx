@@ -2,286 +2,220 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { cn, focusRingHeroGhost, focusRingHeroPrimary, focusRingLink } from "@/lib/utils";
+import { ArrowRight, Clock, Flame, Play, RotateCcw, Sparkles } from "lucide-react";
+import { AppWordmark } from "@/components/app/wordmark";
+import { buttonVariants } from "@/components/ui/button";
+import { getActivityBuckets, getLearningStreakDays, sumSolvedOnDay } from "@/lib/activity";
+import { countTodaysMistakes } from "@/lib/mistakes";
 import { getHomeStats } from "@/lib/progress";
-import { getActivityBuckets, getLearningStreakDays } from "@/lib/activity";
 import {
-  SESSION_CHECKPOINT_MAX_AGE_MS,
   getSessionCheckpoint,
+  resumeHref,
   type SessionCheckpoint,
 } from "@/lib/session-checkpoint";
-import { countTodaysMistakes } from "@/lib/mistakes";
-import { AppWordmark } from "@/components/app/wordmark";
-import { ArrowRight, Clock, Flame, Play, RotateCcw, Sparkles } from "lucide-react";
+import { cn, focusRingLink } from "@/lib/utils";
 
-function StatFigure({
-  loading,
-  value,
-}: {
-  loading: boolean;
-  value: number | null;
-}) {
-  if (loading) {
-    return (
-      <div
-        className="mx-auto mt-1 h-7 w-10 max-w-full animate-pulse rounded-md bg-muted"
-        aria-hidden
-      />
-    );
-  }
-  return (
-    <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
-      {value ?? "—"}
-    </p>
-  );
+type HomeData = {
+  due: number;
+  touched: number;
+  total: number;
+  todayMistakes: number;
+  todaySolved: number;
+  streakDays: number;
+  resume: SessionCheckpoint | null;
+};
+
+const MAX_REVIEW = 30;
+
+const primaryCta = cn(
+  buttonVariants(),
+  focusRingLink,
+  "h-14 w-full gap-2 rounded-2xl text-base font-semibold shadow-sm"
+);
+const secondaryCta = cn(
+  buttonVariants({ variant: "outline" }),
+  focusRingLink,
+  "h-12 w-full gap-2 rounded-2xl"
+);
+
+async function loadHomeData(): Promise<HomeData> {
+  const [stats, buckets, todayMistakes, resume] = await Promise.all([
+    getHomeStats(),
+    getActivityBuckets(),
+    countTodaysMistakes(),
+    getSessionCheckpoint(),
+  ]);
+  return {
+    due: stats.dueCount,
+    touched: stats.touchedCount,
+    total: stats.listWordCount,
+    todayMistakes,
+    todaySolved: sumSolvedOnDay(buckets, new Date()),
+    streakDays: getLearningStreakDays(buckets),
+    resume,
+  };
 }
 
 export default function Home() {
-  const [due, setDue] = useState<number | null>(null);
-  const [touched, setTouched] = useState<number | null>(null);
-  const [total, setTotal] = useState<number | null>(null);
-  const [todayMistakes, setTodayMistakes] = useState(0);
-  const [statsLoading, setStatsLoading] = useState(true);
-  const [streakDays, setStreakDays] = useState<number | null>(null);
-  const [resume, setResume] = useState<SessionCheckpoint | null>(null);
-
-  useEffect(() => {
-    function refreshResume() {
-      void getSessionCheckpoint().then((cp) => {
-        if (!cp || Date.now() - cp.updatedAt > SESSION_CHECKPOINT_MAX_AGE_MS) {
-          setResume(null);
-          return;
-        }
-        setResume(cp);
-      });
-    }
-    refreshResume();
-    window.addEventListener("focus", refreshResume);
-    return () => window.removeEventListener("focus", refreshResume);
-  }, []);
+  const [data, setData] = useState<HomeData | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
-      const [s, buckets, mistakes] = await Promise.all([
-        getHomeStats(),
-        getActivityBuckets(),
-        countTodaysMistakes(),
-      ]);
-      if (!cancelled) {
-        setDue(s.dueCount);
-        setTouched(s.touchedCount);
-        setTotal(s.listWordCount);
-        setStreakDays(getLearningStreakDays(buckets));
-        setTodayMistakes(mistakes);
-        setStatsLoading(false);
-      }
-    })();
+    const refresh = () =>
+      void loadHomeData().then(
+        (d) => {
+          if (!cancelled) setData(d);
+        },
+        () => {}
+      );
+    refresh();
+    // 時間がたって復習期限が来た単語を、アプリに戻ったときに反映する
+    window.addEventListener("focus", refresh);
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", refresh);
     };
   }, []);
 
-  const reviewN = due != null ? Math.min(Math.max(due, 1), 30) : 20;
-  const primaryIsReview = !statsLoading && due != null && due > 0;
+  const percent =
+    data && data.total > 0 ? Math.round((data.touched / data.total) * 100) : 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex w-full justify-center px-1 pt-1 pb-0.5 sm:pt-2">
+    <div className="space-y-5">
+      <h1 className="sr-only">Vocaboost</h1>
+      <div className="flex w-full justify-center px-1 pt-1">
         <AppWordmark size="hero" />
       </div>
 
       <section
-        className="overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm dark:border-border/80"
+        className="rounded-3xl border border-border/80 bg-card p-5 shadow-sm"
         aria-labelledby="home-primary-cta"
+        aria-busy={data === null}
       >
-        <div className="flex flex-col gap-5 px-5 pb-6 pt-6 sm:px-7 sm:pb-8 sm:pt-7">
-          {resume && resume.wordIds.length > 0 ? (
-            <Link
-              href={`${resume.pathname}${resume.search}`}
-              className={cn(
-                focusRingLink,
-                "flex items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-background/70 px-4 py-3.5 text-sm font-medium text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-background/85 dark:border-primary/25 dark:bg-background/45 dark:hover:bg-background/55"
-              )}
-            >
-              <span className="flex items-center gap-2">
-                <Play className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-                続きから再開
-                <span className="font-normal text-muted-foreground">
-                  {resume.idx + 1} / {resume.wordIds.length}
-                </span>
-              </span>
-              <ArrowRight
-                className="h-4 w-4 shrink-0 text-muted-foreground"
-                aria-hidden
-              />
-            </Link>
-          ) : null}
-
-          <div className="space-y-3">
-            <p
-              id="home-primary-cta"
-              className="text-lg font-semibold leading-snug tracking-tight text-foreground sm:text-xl"
-            >
-              {primaryIsReview
-                ? `復習が ${due} 単語あります`
-                : "10単語ずつ、始めましょう"}
-            </p>
-
-            <div
-              className={cn(
-                "rounded-2xl border border-border/70 bg-background/60 p-4 shadow-sm backdrop-blur-md",
-                "dark:border-white/[0.08] dark:bg-background/35"
-              )}
-            >
-              <div className="flex flex-col gap-3">
-                {primaryIsReview ? (
-                  <Link
-                    href={`/study/session?mode=review&n=${reviewN}`}
-                    className={cn(
-                      focusRingHeroPrimary,
-                      "inline-flex min-h-14 w-full shrink-0 items-center justify-center gap-2 rounded-2xl px-5 text-base font-semibold transition-[filter,background-color]",
-                      "bg-primary text-primary-foreground shadow-md ring-1 ring-black/15 hover:brightness-105 active:brightness-95 dark:ring-black/25"
-                    )}
-                  >
-                    <Clock className="h-5 w-5 opacity-90" aria-hidden />
-                    復習する
-                    <ArrowRight className="h-5 w-5 opacity-80" aria-hidden />
-                  </Link>
-                ) : null}
-                <Link
-                  href="/study/session?mode=new&n=10"
-                  className={cn(
-                    primaryIsReview ? focusRingHeroGhost : focusRingHeroPrimary,
-                    "inline-flex min-h-14 w-full shrink-0 items-center justify-center gap-2 rounded-2xl px-5 text-base font-semibold transition-colors",
-                    primaryIsReview
-                      ? "border border-border/90 bg-background/80 text-foreground shadow-sm hover:bg-background dark:border-white/15 dark:bg-background/50 dark:hover:bg-background/65"
-                      : "bg-primary text-primary-foreground shadow-md ring-1 ring-black/15 hover:brightness-105 active:brightness-95 dark:ring-black/25"
-                  )}
-                >
-                  {!primaryIsReview ? (
-                    <Sparkles className="h-5 w-5 opacity-90" aria-hidden />
-                  ) : null}
-                  {primaryIsReview ? "新規10単語へ" : "新規10単語を始める"}
-                </Link>
-                {!statsLoading && todayMistakes > 0 ? (
-                  <>
-                    <Link
-                      href={`/study/session?mode=mistakes&n=${Math.min(todayMistakes, 30)}`}
-                      className={cn(
-                        focusRingHeroGhost,
-                        "inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-2xl border border-destructive/35 bg-destructive/5 px-5 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10"
-                      )}
-                    >
-                      <RotateCcw className="h-4 w-4 opacity-90" aria-hidden />
-                      今日の間違い {todayMistakes} 語を復習
-                    </Link>
-                    <Link
-                      href="/mistakes"
-                      className={cn(
-                        focusRingLink,
-                        "text-center text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                      )}
-                    >
-                      間違いノートを見る
-                    </Link>
-                  </>
-                ) : null}
-              </div>
-            </div>
+        {data === null ? (
+          <div className="space-y-4" role="status">
+            <span className="sr-only">読み込み中</span>
+            <div className="h-7 w-48 animate-pulse rounded-lg bg-muted" />
+            <div className="h-14 animate-pulse rounded-2xl bg-muted" />
           </div>
-        </div>
+        ) : (
+          <HomeActions data={data} />
+        )}
       </section>
 
-      {!statsLoading && touched != null && total != null && total > 0 ? (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>全体の進捗</span>
-            <span className="font-medium tabular-nums text-foreground">
-              {Math.round((touched / total) * 100)}%
-            </span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full bg-primary transition-all duration-500"
-              style={{ width: `${Math.min(100, (touched / total) * 100)}%` }}
-            />
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            {touched} / {total} 単語を学習済み
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="rounded-2xl border border-border/80 bg-card px-4 py-3 shadow-sm">
+          <p className="text-xs font-medium text-muted-foreground">今日解いた問題</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">
+            {data?.todaySolved ?? "—"}
+            <span className="ml-1 text-sm font-medium text-muted-foreground">問</span>
           </p>
         </div>
-      ) : null}
-
-      {!statsLoading ? (
-        <div
-          className="flex items-center justify-between rounded-2xl border border-border/70 bg-card px-4 py-3 shadow-sm"
-          role="status"
-          aria-label="連続学習日数"
-        >
-          <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <div className="rounded-2xl border border-border/80 bg-card px-4 py-3 shadow-sm">
+          <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
             <Flame
               className={cn(
-                "h-4 w-4 shrink-0",
-                streakDays != null && streakDays > 0
-                  ? "text-orange-500 dark:text-orange-400"
-                  : "text-muted-foreground"
+                "size-3.5",
+                data && data.streakDays > 0 && "text-orange-600 dark:text-orange-400"
               )}
               aria-hidden
             />
             連続学習
-          </span>
-          <span className="tabular-nums text-sm text-muted-foreground">
-            {streakDays != null && streakDays > 0 ? (
-              <span className="font-semibold text-foreground">{streakDays} 日</span>
-            ) : (
-              <span>まだ記録なし</span>
-            )}
-          </span>
+          </p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">
+            {data?.streakDays ?? "—"}
+            <span className="ml-1 text-sm font-medium text-muted-foreground">日</span>
+          </p>
         </div>
-      ) : null}
+      </div>
 
-      <div
-        className="grid grid-cols-3 gap-2"
-        aria-busy={statsLoading}
-        aria-label="学習状況"
+      <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold">単語の進み具合</h2>
+          <span className="text-sm font-semibold tabular-nums">{percent}%</span>
+        </div>
+        <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <div
+            className="h-full rounded-full bg-primary transition-[width] duration-500"
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+        <div className="mt-3 grid grid-cols-3 divide-x divide-border/70 text-center">
+          {(
+            [
+              ["復習待ち", data?.due, "due"],
+              ["学習済み", data?.touched, "learned"],
+              ["すべて", data?.total, "all"],
+            ] as const
+          ).map(([label, value, filter]) => (
+            <Link
+              key={filter}
+              href={filter === "all" ? "/words" : `/words?filter=${filter}`}
+              className={cn(
+                focusRingLink,
+                "px-2 py-1.5 transition-colors first:rounded-l-lg last:rounded-r-lg hover:bg-muted/50"
+              )}
+            >
+              <span className="block text-lg font-semibold tabular-nums">{value ?? "—"}</span>
+              <span className="block text-xs text-muted-foreground">{label}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** いちばん先にやることを1つだけ目立たせる: 続き → 復習 → 新規 */
+function HomeActions({ data }: { data: HomeData }) {
+  const { resume, due, touched, total, todayMistakes } = data;
+  const reviewCount = Math.min(due, MAX_REVIEW);
+  const allTouched = touched >= total;
+
+  const resumeLink = resume ? (
+    <Link href={resumeHref(resume)} className={primaryCta}>
+      <Play className="size-5" aria-hidden />
+      続きから再開（{resume.idx + 1} / {resume.wordIds.length}）
+    </Link>
+  ) : null;
+  const reviewLink =
+    due > 0 ? (
+      <Link
+        href={`/study/session?mode=review&n=${reviewCount}`}
+        className={resume ? secondaryCta : primaryCta}
       >
+        <Clock className="size-5" aria-hidden />
+        {reviewCount}単語を復習する
+      </Link>
+    ) : null;
+  const isPrimary = !resume && due === 0;
+
+  return (
+    <div className="space-y-4">
+      <p id="home-primary-cta" className="text-lg font-bold leading-snug">
+        {resume
+          ? "途中の学習があります"
+          : due > 0
+            ? `復習する単語が ${due} あります`
+            : "新しい単語を覚えましょう"}
+      </p>
+      <div className="space-y-2.5">
+        {resumeLink}
+        {reviewLink}
         <Link
-          href="/words?filter=due"
-          className={cn(
-            focusRingLink,
-            "rounded-2xl border border-border/80 bg-card px-3 py-3 text-center shadow-sm transition-colors hover:bg-muted/40"
-          )}
+          href={allTouched ? "/study/session?mode=mix&n=10" : "/study/session?mode=new&n=10"}
+          className={isPrimary ? primaryCta : secondaryCta}
         >
-          <p className="text-xs font-medium text-muted-foreground">
-            復習待ち
-          </p>
-          <StatFigure loading={statsLoading} value={due} />
+          <Sparkles className="size-5" aria-hidden />
+          {allTouched ? "ミックス10単語を始める" : "新規10単語を始める"}
+          {isPrimary ? <ArrowRight className="size-4" aria-hidden /> : null}
         </Link>
-        <Link
-          href="/words?filter=learned"
-          className={cn(
-            focusRingLink,
-            "rounded-2xl border border-border/80 bg-card px-3 py-3 text-center shadow-sm transition-colors hover:bg-muted/40"
-          )}
-        >
-          <p className="text-xs font-medium text-muted-foreground">
-            学習済み
-          </p>
-          <StatFigure loading={statsLoading} value={touched} />
-        </Link>
-        <Link
-          href="/words?filter=all"
-          className={cn(
-            focusRingLink,
-            "rounded-2xl border border-border/80 bg-card px-3 py-3 text-center shadow-sm transition-colors hover:bg-muted/40"
-          )}
-        >
-          <p className="text-xs font-medium text-muted-foreground">
-            収録単語数
-          </p>
-          <StatFigure loading={statsLoading} value={total} />
-        </Link>
+        {todayMistakes > 0 ? (
+          <Link href="/mistakes" className={secondaryCta}>
+            <RotateCcw className="size-4" aria-hidden />
+            今日の間違い {todayMistakes} 単語を見直す
+          </Link>
+        ) : null}
       </div>
     </div>
   );

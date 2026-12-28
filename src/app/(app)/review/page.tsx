@@ -7,6 +7,9 @@ import Link from "next/link";
 import { cn, focusRingLink } from "@/lib/utils";
 import { Screen } from "@/components/app/screen";
 import { getHomeStats, getProgress } from "@/lib/progress";
+import { getPreferences } from "@/lib/preferences";
+import { filterWordsByDifficulty, filterWordsByTrack } from "@/lib/word-meta";
+import { getAllWords } from "@/lib/vocab";
 import { Clock, NotebookPen, RotateCcw, Sparkles } from "lucide-react";
 
 type ScheduleGroup = {
@@ -39,11 +42,11 @@ function buildScheduleGroups(
   }
 
   const result: ScheduleGroup[] = [];
-  if (groups.overdue > 0) result.push({ label: "期限切れ", count: groups.overdue });
-  if (groups.today > 0) result.push({ label: "今日中", count: groups.today });
+  if (groups.overdue > 0) result.push({ label: "いま復習できる", count: groups.overdue });
+  if (groups.today > 0) result.push({ label: "今日このあと", count: groups.today });
   if (groups.tomorrow > 0) result.push({ label: "明日", count: groups.tomorrow });
   if (groups.twoDays > 0) result.push({ label: "明後日", count: groups.twoDays });
-  if (groups.week > 0) result.push({ label: "今週中", count: groups.week });
+  if (groups.week > 0) result.push({ label: "7日以内", count: groups.week });
   if (groups.later > 0) result.push({ label: "それ以降", count: groups.later });
   return result;
 }
@@ -56,10 +59,24 @@ export default function ReviewPage() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const [s, progress] = await Promise.all([getHomeStats(), getProgress()]);
+      const [s, progress, prefs] = await Promise.all([
+        getHomeStats(),
+        getProgress(),
+        getPreferences(),
+      ]);
+      // 実際に出題される単語だけを数える（件数と出題のずれを防ぐ）
+      const scheduled = Object.fromEntries(
+        filterWordsByDifficulty(
+          filterWordsByTrack(getAllWords(), prefs.includeDailyVocab),
+          prefs.difficultyLevels
+        ).flatMap((w) => {
+          const state = progress[w.id];
+          return state ? [[w.id, state] as const] : [];
+        })
+      );
       if (!cancelled) {
         setDue(s.dueCount);
-        setSchedule(buildScheduleGroups(progress, Date.now()));
+        setSchedule(buildScheduleGroups(scheduled, Date.now()));
         setDueLoading(false);
       }
     })();
@@ -95,8 +112,8 @@ export default function ReviewPage() {
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
             {hasDue
-              ? "期限が来た単語を優先して出題します。まとめて最大30単語まで復習できます。"
-              : "復習待ちの単語はありません。学習タブから学習を進めましょう。"}
+              ? "期限の古い単語から、1回に最大30単語まで出題します。"
+              : "いま復習する単語はありません。"}
           </p>
           {hasDue ? (
             <Link
@@ -112,7 +129,7 @@ export default function ReviewPage() {
             </Link>
           ) : (
             <Link
-              href="/study/session?mode=mix&n=10&offset=0"
+              href="/study/session?mode=new&n=10"
               className={cn(
                 buttonVariants({ size: "lg" }),
                 focusRingLink,
@@ -120,7 +137,7 @@ export default function ReviewPage() {
               )}
             >
               <Sparkles className="mr-2 h-4 w-4" aria-hidden />
-              10単語を進める
+              新規10単語を始める
             </Link>
           )}
           <Link

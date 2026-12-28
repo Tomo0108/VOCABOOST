@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn, focusRingLink } from "@/lib/utils";
 import { getWordById } from "@/lib/vocab";
+import { wordHref } from "@/lib/word-meta";
 import {
   clearAllMistakes,
   clearTodaysMistakes,
@@ -78,7 +79,7 @@ export default function MistakesPage() {
       title="間違いノート"
       subtitle="直近7日の誤答をまとめています"
       icon={<NotebookPen className="h-5 w-5" />}
-      backHref="/study"
+      backHref="/review"
     >
       <Card className="rounded-2xl border border-border/80 bg-card shadow-sm">
         <CardHeader className="pb-2">
@@ -155,7 +156,7 @@ export default function MistakesPage() {
             <p className="px-4 py-8 text-center text-sm text-muted-foreground">読み込み中…</p>
           ) : items.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-              まだ誤答の記録がありません。学習で間違えるとここに溜まります。
+              間違えた単語はまだありません。学習で間違えた単語がここに並びます。
             </p>
           ) : (
             <ul className="divide-y divide-border/60">
@@ -166,7 +167,7 @@ export default function MistakesPage() {
                     <Link
                       href={
                         word
-                          ? `/words/${encodeURIComponent(word.id)}`
+                          ? wordHref(word.id)
                           : "/words"
                       }
                       className={cn(

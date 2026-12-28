@@ -35,7 +35,7 @@ export function Screen({
         href={backHref}
         className={cn(
           focusRingLink,
-          "inline-flex h-10 w-10 items-center justify-center rounded-xl",
+          "inline-flex h-11 w-11 items-center justify-center rounded-xl",
           "text-muted-foreground transition-colors hover:text-foreground active:bg-muted/60"
         )}
         aria-label="戻る"
@@ -56,7 +56,7 @@ export function Screen({
             ) : null}
             {icon ? (
               <span
-                className="inline-flex shrink-0 items-center justify-center text-primary"
+                className="inline-flex shrink-0 items-center justify-center text-primary-ink"
                 aria-hidden
               >
                 {icon}

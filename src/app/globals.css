@@ -35,6 +35,10 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-ink: var(--success-ink);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -49,6 +53,12 @@
 }
 
 :root {
+  /* アクセント色を「文字」に使うときの色。金色は白地で読めないため、濃い金に置き換える */
+  --primary-ink: oklch(0.5 0.105 80);
+  /* 正解の色。カラーバリエーションに左右されないよう固定 */
+  --success: oklch(0.55 0.15 150);
+  --success-foreground: oklch(1 0 0);
+  --success-ink: oklch(0.45 0.13 150);
   --background: oklch(1 0 0);
   /* 白基調でメリハリ: 本文はほぼ黒 */
   --foreground: oklch(0.12 0 0);
@@ -86,6 +96,10 @@
 }
 
 .dark {
+  --primary-ink: var(--primary);
+  --success: oklch(0.76 0.17 150);
+  --success-foreground: oklch(0.15 0.03 150);
+  --success-ink: oklch(0.8 0.16 150);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -123,6 +137,10 @@
 /* -------------------------------------------------------------------------- */
 /* カラープリセット（設定の「カラーバリエーション」）— アクセント系のみ上書き    */
 /* -------------------------------------------------------------------------- */
+
+html[data-color-preset]:not(.dark) {
+  --primary-ink: var(--primary);
+}
 
 html[data-color-preset="indigo"]:not(.dark) {
   --primary: oklch(0.51 0.19 265);
@@ -276,6 +294,11 @@ html.dark[data-color-preset="slate"] {
  * cubic-bezier は終端でゆっくり止まる減速（ネイティブ寄り）。
  */
 @layer components {
+  /* Geist には発音記号の字形が足りず、文字ごとに別の書体が混ざるため、揃っている書体を使う */
+  .font-ipa {
+    font-family: "Segoe UI", "Helvetica Neue", Roboto, "Noto Sans", Arial, sans-serif;
+  }
+
   /* transform は祖先に残ると fixed の基準や iOS のスクロール／タップに影響しうるため opacity のみ */
   @keyframes route-transition-enter {
     from {
@@ -289,6 +312,28 @@ html.dark[data-color-preset="slate"] {
   .route-transition-shell {
     -webkit-animation: route-transition-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
     animation: route-transition-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .answer-pop {
+      animation: answer-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    .feedback-rise {
+      animation: feedback-rise 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+  }
+
+  @keyframes answer-pop {
+    from {
+      transform: scale(0.3);
+    }
+  }
+
+  @keyframes feedback-rise {
+    from {
+      transform: translateY(40%);
+      opacity: 0;
+    }
   }
 
   /**
