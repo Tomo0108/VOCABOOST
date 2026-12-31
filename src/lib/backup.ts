@@ -32,7 +32,7 @@ export async function clearAllLocalData(): Promise<void> {
   }
 }
 
-type BackupPayload = {
+export type BackupPayload = {
   version: 1;
   exportedAt: string;
   progress: WordProgress;
@@ -68,11 +68,17 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-export async function importBackup(json: string): Promise<{ wordCount: number }> {
+/** ファイルの中身を確かめるだけで、まだ書き込まない */
+export function parseBackup(json: string): BackupPayload {
   const data = JSON.parse(json) as BackupPayload | null;
   if (!data || data.version !== 1 || !isRecord(data.progress)) {
     throw new Error("対応していない形式です");
   }
+  return data;
+}
+
+/** いまの学習データをバックアップの内容で置き換える */
+export async function restoreBackup(data: BackupPayload): Promise<{ wordCount: number }> {
   await setStored(PROGRESS_KEY, data.progress);
   if (data.preferences) {
     await setPreferences(data.preferences);

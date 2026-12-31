@@ -224,7 +224,7 @@ function buildYear(buckets: ActivityBuckets, now: Date): YearGrid {
 
 function Legend() {
   return (
-    <div className="mt-2 flex flex-col items-end gap-0.5 text-[11px] text-muted-foreground">
+    <div className="mt-2 flex flex-col items-end gap-0.5 text-xs text-muted-foreground">
       <div className="flex items-center gap-1.5">
         <span>少</span>
         {([0, 1, 2, 3, 4] as const).map((lv) => (
@@ -236,7 +236,7 @@ function Legend() {
         ))}
         <span>多</span>
       </div>
-      <span className="text-[10px] opacity-90">（期間内の最大に対する割合）</span>
+      <span>（期間内の最大に対する割合）</span>
     </div>
   );
 }

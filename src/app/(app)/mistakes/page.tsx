@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Screen } from "@/components/app/screen";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { cn, focusRingLink } from "@/lib/utils";
 import { getWordById } from "@/lib/vocab";
 import { wordHref } from "@/lib/word-meta";
@@ -37,6 +37,8 @@ export default function MistakesPage() {
   const router = useRouter();
   const [items, setItems] = useState<MistakeSummary[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [clearTarget, setClearTarget] = useState<"today" | "all">("today");
+  const [clearOpen, setClearOpen] = useState(false);
 
   const reload = useCallback(async () => {
     const list = await getMistakeSummaries();
@@ -74,6 +76,28 @@ export default function MistakesPage() {
     [router]
   );
 
+  const askClear = (target: "today" | "all") => {
+    setClearTarget(target);
+    setClearOpen(true);
+  };
+
+  const runClear = async () => {
+    setBusy(true);
+    try {
+      if (clearTarget === "today") await clearTodaysMistakes();
+      else await clearAllMistakes();
+      await reload();
+      toast.success(
+        clearTarget === "today" ? "今日の記録を消しました" : "すべての記録を消しました"
+      );
+      setClearOpen(false);
+    } catch {
+      toast.error("消せませんでした。もう一度お試しください。");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Screen
       title="間違いノート"
@@ -101,40 +125,18 @@ export default function MistakesPage() {
               variant="outline"
               className="h-11 rounded-xl text-sm"
               disabled={busy || todayIds.length === 0}
-              onClick={() =>
-                void (async () => {
-                  setBusy(true);
-                  try {
-                    await clearTodaysMistakes();
-                    await reload();
-                    toast.success("今日の記録をクリアしました");
-                  } finally {
-                    setBusy(false);
-                  }
-                })()
-              }
+              onClick={() => askClear("today")}
             >
-              今日をクリア
+              今日の記録を消す
             </Button>
             <Button
               type="button"
               variant="outline"
               className="h-11 rounded-xl text-sm"
               disabled={busy || !items?.length}
-              onClick={() =>
-                void (async () => {
-                  setBusy(true);
-                  try {
-                    await clearAllMistakes();
-                    await reload();
-                    toast.success("すべての記録をクリアしました");
-                  } finally {
-                    setBusy(false);
-                  }
-                })()
-              }
+              onClick={() => askClear("all")}
             >
-              すべてクリア
+              すべて消す
             </Button>
           </div>
         </CardContent>
@@ -163,13 +165,9 @@ export default function MistakesPage() {
               {items.map((row) => {
                 const word = getWordById(row.wordId);
                 return (
-                  <li key={row.wordId} className="flex items-stretch gap-1 px-2 py-1">
+                  <li key={row.wordId} className="flex items-center gap-1 px-2 py-1">
                     <Link
-                      href={
-                        word
-                          ? wordHref(word.id)
-                          : "/words"
-                      }
+                      href={word ? wordHref(word.id) : "/words"}
                       className={cn(
                         focusRingLink,
                         "flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-muted/40"
@@ -182,16 +180,10 @@ export default function MistakesPage() {
                         <p className="line-clamp-1 text-xs text-muted-foreground">
                           {word?.meaningJa ?? "（未収録の語）"}
                         </p>
-                        <p className="mt-1 text-[11px] text-muted-foreground">
-                          最終 {formatWhen(row.lastAt)} · 計 {row.count} 回
-                          {row.todayCount > 0 ? ` · 今日 ${row.todayCount}` : ""}
+                        <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                          {formatWhen(row.lastAt)}・間違い {row.count} 回
                         </p>
                       </div>
-                      {row.todayCount > 0 ? (
-                        <Badge variant="destructive" className="shrink-0 text-[10px]">
-                          今日
-                        </Badge>
-                      ) : null}
                       <ChevronRight
                         className="h-4 w-4 shrink-0 text-muted-foreground"
                         aria-hidden
@@ -201,7 +193,7 @@ export default function MistakesPage() {
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="my-2 shrink-0 rounded-xl"
+                      className="size-11 shrink-0 rounded-xl"
                       aria-label={`${word?.term ?? row.wordId} をノートから削除`}
                       disabled={busy}
                       onClick={() =>
@@ -220,6 +212,20 @@ export default function MistakesPage() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={clearOpen}
+        onOpenChange={setClearOpen}
+        title={
+          clearTarget === "today"
+            ? `今日の間違い ${todayIds.length} 語の記録を消しますか？`
+            : `間違いの記録 ${items?.length ?? 0} 語分をすべて消しますか？`
+        }
+        description="この操作は取り消せません。学習の進み具合と復習の予定はそのまま残ります。"
+        confirmLabel="消す"
+        busy={busy}
+        onConfirm={() => void runClear()}
+      />
     </Screen>
   );
 }

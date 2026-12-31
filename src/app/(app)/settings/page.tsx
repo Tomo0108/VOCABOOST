@@ -20,7 +20,14 @@ import {
 import { difficultyLabel, type WordDifficulty } from "@/lib/word-meta";
 import { speakEnglish } from "@/lib/speak";
 import { COLOR_PRESETS } from "@/lib/color-presets";
-import { clearAllLocalData, exportBackup, importBackup } from "@/lib/backup";
+import {
+  clearAllLocalData,
+  exportBackup,
+  parseBackup,
+  restoreBackup,
+  type BackupPayload,
+} from "@/lib/backup";
+import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { toast } from "sonner";
 import {
   ChevronDown,
@@ -32,14 +39,12 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+
+function formatBackupDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "日付不明";
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+}
 
 export default function SettingsPage() {
   const { theme, setTheme, resolvedTheme } = useTheme();
@@ -48,6 +53,9 @@ export default function SettingsPage() {
   const [colorPresetPanelOpen, setColorPresetPanelOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [clearBusy, setClearBusy] = useState(false);
+  const [restoreData, setRestoreData] = useState<BackupPayload | null>(null);
+  const [restoreOpen, setRestoreOpen] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -103,17 +111,29 @@ export default function SettingsPage() {
       ? (COLOR_PRESETS.find((p) => p.id === prefs.colorPreset) ?? COLOR_PRESETS[0])
       : null;
 
-  const handleImport = useCallback(async (file: File) => {
+  const handlePickBackup = useCallback(async (file: File) => {
     try {
-      const text = await file.text();
-      const result = await importBackup(text);
-      toast.success(`${result.wordCount} 単語の進捗を復元しました`);
-      const p = await getPreferences();
-      setPrefs(p);
+      setRestoreData(parseBackup(await file.text()));
+      setRestoreOpen(true);
     } catch {
       toast.error("ファイルを読み込めませんでした。形式を確認してください。");
     }
   }, []);
+
+  const handleRestore = async () => {
+    if (!restoreData) return;
+    setRestoreBusy(true);
+    try {
+      const result = await restoreBackup(restoreData);
+      setPrefs(await getPreferences());
+      toast.success(`${result.wordCount} 単語の進捗を復元しました`);
+      setRestoreOpen(false);
+    } catch {
+      toast.error("復元に失敗しました。もう一度お試しください。");
+    } finally {
+      setRestoreBusy(false);
+    }
+  };
 
   const handleClearData = useCallback(async () => {
     setClearBusy(true);
@@ -174,7 +194,7 @@ export default function SettingsPage() {
             })}
           </div>
           {mounted ? (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               現在: {resolvedTheme === "dark" ? "ダーク" : "ライト"}
             </p>
           ) : null}
@@ -201,7 +221,7 @@ export default function SettingsPage() {
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="text-xs font-medium text-muted-foreground">選択中</p>
                 <p className="text-sm font-semibold text-foreground">{selectedColorPreset.label}</p>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   {selectedColorPreset.description}
                 </p>
               </div>
@@ -274,7 +294,7 @@ export default function SettingsPage() {
                           {preset.label}
                         </span>
                       </div>
-                      <p className="pl-[2.875rem] text-[11px] leading-relaxed text-muted-foreground">
+                      <p className="pl-[2.875rem] text-xs leading-relaxed text-muted-foreground">
                         {preset.description}
                       </p>
                     </button>
@@ -329,7 +349,7 @@ export default function SettingsPage() {
           <Separator />
           <div className="space-y-3">
             <p className="text-sm font-medium leading-snug">出題する難易度</p>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               複数選べます。復習にも反映されます。
             </p>
             {([1, 2, 3] as const).map((level) => (
@@ -352,7 +372,7 @@ export default function SettingsPage() {
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-1">
               <span className="text-sm font-medium leading-snug">生活・娯楽語も出題する</span>
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 オフのときはビジネス場面の語を優先（本番対策トラック）。
               </p>
             </div>
@@ -398,7 +418,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0 space-y-1">
                 <p className="text-sm font-medium leading-snug">読み上げ速度</p>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   単語・例文の英語読み上げに使います。
                 </p>
               </div>
@@ -481,14 +501,14 @@ export default function SettingsPage() {
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) void handleImport(file);
+              if (file) void handlePickBackup(file);
               e.target.value = "";
             }}
           />
           <Separator />
           <div className="space-y-2">
             <p className="text-xs font-medium text-destructive">危険な操作</p>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               進捗・復習スケジュール・学習記録・設定をこのブラウザから削除します。必要なら事前にエクスポートしてください。
             </p>
             <Button
@@ -504,29 +524,28 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={clearOpen} onOpenChange={setClearOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>データを消去しますか？</DialogTitle>
-            <DialogDescription>
-              学習進捗・復習予定・学習記録・設定がリセットされます。この操作は取り消せません。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2 sm:flex-row sm:justify-end">
-            <Button type="button" variant="outline" onClick={() => setClearOpen(false)} disabled={clearBusy}>
-              キャンセル
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={clearBusy}
-              onClick={() => void handleClearData()}
-            >
-              {clearBusy ? "消去中…" : "消去する"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={clearOpen}
+        onOpenChange={setClearOpen}
+        title="データを消去しますか？"
+        description="学習進捗・復習予定・学習記録・設定がリセットされます。この操作は取り消せません。"
+        confirmLabel={clearBusy ? "消去中…" : "消去する"}
+        busy={clearBusy}
+        onConfirm={() => void handleClearData()}
+      />
+      <ConfirmDialog
+        open={restoreOpen}
+        onOpenChange={setRestoreOpen}
+        title="バックアップで置き換えますか？"
+        description={
+          restoreData
+            ? `${formatBackupDate(restoreData.exportedAt)}のバックアップ（${Object.keys(restoreData.progress).length} 単語）を読み込みます。この端末のいまの進捗と設定は上書きされ、元に戻せません。`
+            : null
+        }
+        confirmLabel={restoreBusy ? "復元中…" : "置き換える"}
+        busy={restoreBusy}
+        onConfirm={() => void handleRestore()}
+      />
     </Screen>
   );
 }
