@@ -52,11 +52,11 @@ export function FeedbackPanel({
       )}
     >
       <div className={wasCorrect ? "bg-success/12" : "bg-destructive/8"}>
-        <div className="mx-auto max-w-md space-y-3 px-4 pt-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] sm:px-5">
+        <div className="mx-auto grid max-w-md gap-3 px-4 pt-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] sm:px-5 short:gap-2 short:pt-2 short:pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] flat:max-w-4xl flat:grid-cols-[minmax(0,1fr)_auto_auto] flat:items-center flat:gap-3">
           <div className="flex items-center gap-3" role="status">
             <span
               className={cn(
-                "answer-pop flex size-11 shrink-0 items-center justify-center rounded-full",
+                "answer-pop flex size-11 short:size-9 flat:max-md:hidden shrink-0 items-center justify-center rounded-full",
                 wasCorrect
                   ? "bg-success text-success-foreground"
                   : "bg-destructive text-white dark:text-black"
@@ -72,7 +72,7 @@ export function FeedbackPanel({
             <div className="min-w-0 flex-1">
               <p
                 className={cn(
-                  "text-xl font-bold leading-tight",
+                  "text-xl font-bold leading-tight short:text-lg",
                   wasCorrect ? "text-success-ink" : "text-destructive"
                 )}
               >
@@ -106,12 +106,12 @@ export function FeedbackPanel({
                     }}
                     className={cn(
                       focusRingLink,
-                      "min-h-12 rounded-xl border-2 bg-card px-2 py-1.5 text-center transition-colors",
+                      "min-h-12 short:min-h-11 short:py-0.5 rounded-xl border-2 bg-card px-2 py-1.5 text-center whitespace-nowrap transition-colors",
                       active ? "border-success" : "border-border hover:border-foreground/30"
                     )}
                   >
                     <span className="block text-sm font-semibold text-foreground">{r.label}</span>
-                    <span className="block text-[11px] text-muted-foreground">
+                    <span className="block text-xs text-muted-foreground">
                       次は{dueLabels[r.id]}
                     </span>
                   </button>
@@ -129,7 +129,7 @@ export function FeedbackPanel({
           <Button
             ref={nextRef}
             type="button"
-            className="h-13 w-full rounded-2xl text-base font-semibold"
+            className="h-13 w-full rounded-2xl text-base font-semibold short:h-11 flat:px-6"
             disabled={busy}
             onKeyDown={(e) => {
               // 回答時の Enter を押しっぱなしにして結果を読み飛ばすのを防ぐ

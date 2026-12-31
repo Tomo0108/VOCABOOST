@@ -471,7 +471,7 @@ export function StudySessionClient() {
           </button>
         }
       >
-        <div className="space-y-2">
+        <div className="space-y-2 short:space-y-1">
           <div className="flex items-center justify-between text-sm">
             <span className="font-medium text-foreground tabular-nums">
               残り {total - answeredCount} 問
@@ -496,7 +496,7 @@ export function StudySessionClient() {
           />
         </div>
 
-        <div className="flex items-start justify-between gap-3 px-1 py-2">
+        <div className="flex items-start justify-between gap-3 px-1 py-2 short:py-0">
           <div className="min-w-0 space-y-1.5" aria-live="polite" aria-atomic="true">
             {isRepeat ? (
               <p className="text-xs font-semibold text-destructive">さっき間違えた単語</p>
@@ -507,7 +507,7 @@ export function StudySessionClient() {
               ) : null}
               {direction === "en-ja" ? (
                 <p
-                  className="min-w-0 break-words text-[2rem] font-bold leading-tight tracking-tight"
+                  className="min-w-0 break-words text-[2rem] short:text-[1.75rem] flat:text-2xl font-bold leading-tight tracking-tight"
                   lang="en"
                 >
                   {current.term}
@@ -548,7 +548,7 @@ export function StudySessionClient() {
           </div>
         ) : null}
         {/* 下部の結果パネルに本文が隠れないための余白 */}
-        {pending ? <div className="h-28" aria-hidden /> : null}
+        {pending ? <div className="h-28 short:h-16 flat:h-0" aria-hidden /> : null}
       </Screen>
 
       {pending ? (

@@ -47,7 +47,7 @@ export function Screen({
   const hasVisibleTitle = title.trim().length > 0;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 short:space-y-2.5 flat:space-y-1.5">
       <header className="space-y-1.5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">

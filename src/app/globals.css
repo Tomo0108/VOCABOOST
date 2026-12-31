@@ -3,6 +3,9 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* 高さの足りない画面（小型スマホ）と、スマホの横向き */
+@custom-variant short (@media (max-height: 740px));
+@custom-variant flat (@media (max-height: 500px) and (min-width: 600px));
 
 @theme inline {
   --color-background: var(--background);

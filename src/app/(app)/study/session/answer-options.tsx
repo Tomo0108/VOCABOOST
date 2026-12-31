@@ -25,7 +25,7 @@ export function AnswerOptions({
 }) {
   const answered = pickedWordId !== null;
   return (
-    <ul className="space-y-2.5">
+    <ul className="grid gap-2.5 short:gap-1.5 flat:grid-cols-2">
       {options.map((option, i) => {
         const isCorrect = answered && option.wordId === correctWordId;
         const isWrongPick = answered && !isCorrect && option.wordId === pickedWordId;
@@ -43,7 +43,7 @@ export function AnswerOptions({
               onClick={() => onPick(option)}
               className={cn(
                 focusRingLink,
-                "flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left text-base font-medium leading-snug transition-colors",
+                "flex h-full min-h-14 w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left short:min-h-11 short:py-1.5 flat:min-h-10 flat:py-1 text-base font-medium leading-snug transition-colors",
                 !answered &&
                   "border-border bg-card text-foreground hover:border-foreground/30 hover:bg-muted/50 active:bg-muted",
                 isCorrect && "border-success bg-success/12 text-foreground",
