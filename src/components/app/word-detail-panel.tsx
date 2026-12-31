@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -13,8 +14,30 @@ import {
   getWordDifficulty,
 } from "@/lib/word-meta";
 import { PartOfSpeechDisplay } from "@/components/app/part-of-speech-display";
+import { getProgress } from "@/lib/progress";
 import { speakEnglish } from "@/lib/speak";
+import { formatDueIn } from "@/lib/srs";
 import { Volume2 } from "lucide-react";
+
+/** 「次の復習：3日後」など。読み込み前は null */
+function useReviewStatus(wordId: string): string | null {
+  const [status, setStatus] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void getProgress().then((progress) => {
+      if (cancelled) return;
+      const now = Date.now();
+      const s = progress[wordId];
+      setStatus(
+        !s ? "まだ学習していません" : s.dueAt <= now ? "いま復習できます" : formatDueIn(s.dueAt, now)
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [wordId]);
+  return status;
+}
 
 export function WordDetailPanel({
   word,
@@ -26,6 +49,7 @@ export function WordDetailPanel({
   const correctMeaning = word.meaningJa?.trim() || "—";
   const d = getWordDifficulty(word);
   const scenes = getSceneTags(word);
+  const reviewStatus = useReviewStatus(word.id);
 
   return (
     <div className={cn("space-y-4", className)}>
@@ -48,33 +72,38 @@ export function WordDetailPanel({
       </div>
 
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <h2 className="break-words text-3xl font-semibold tracking-tight text-foreground">
-            {word.term}
-          </h2>
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex items-center gap-3">
+            {word.partOfSpeech ? <PartOfSpeechDisplay partOfSpeech={word.partOfSpeech} /> : null}
+            <h2
+              className="min-w-0 break-words text-3xl font-bold leading-tight tracking-tight text-foreground"
+              lang="en"
+            >
+              {word.term}
+            </h2>
+          </div>
           <IpaLine ipa={word.ipa} />
-          {word.partOfSpeech ? (
-            <PartOfSpeechDisplay partOfSpeech={word.partOfSpeech} size="lg" />
-          ) : (
-            <p className="text-sm text-muted-foreground">品詞未分類</p>
-          )}
         </div>
         <Button
           type="button"
           variant="outline"
-          size="icon"
-          className="shrink-0 rounded-xl"
+          className="size-11 shrink-0 rounded-xl"
           aria-label="英語を読み上げ"
           onClick={() => speakEnglish(word.term)}
         >
-          <Volume2 className="h-4 w-4" />
+          <Volume2 className="size-5" aria-hidden />
         </Button>
       </div>
 
       <div className="space-y-1 rounded-xl border border-border/60 bg-muted/20 px-3 py-2.5 text-sm">
         <p className="text-xs font-medium text-muted-foreground">和訳</p>
-        <p className="font-medium text-foreground">{correctMeaning}</p>
+        <p className="text-base font-semibold text-foreground">{correctMeaning}</p>
       </div>
+
+      <p className="flex min-h-5 items-center justify-between gap-3 text-sm">
+        <span className="text-muted-foreground">次の復習</span>
+        <span className="font-medium text-foreground">{reviewStatus}</span>
+      </p>
 
       <ExampleBlock word={word} />
     </div>

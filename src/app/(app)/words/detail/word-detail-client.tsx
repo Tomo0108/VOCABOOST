@@ -39,7 +39,7 @@ export default function WordDetailClient() {
       }
     >
       <Card className="rounded-2xl border border-border/80 bg-card shadow-sm">
-        <CardContent className="p-5 pt-6">
+        <CardContent className="px-5 py-1">
           {word ? (
             <WordDetailPanel word={word} />
           ) : (
