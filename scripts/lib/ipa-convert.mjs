@@ -1,7 +1,7 @@
 /**
  * CMU ARPABET → IPA（米語）変換。
- * - AH0 → ə、AH1/AH2 → ʌ
- * - ストレス記号を「強勢音節の頭」（母音直前の子音群の前）へ移動
+ * - AH0 → ə、AH1/AH2 → ʌ、ER0 → ɚ
+ * - ストレス記号を「強勢音節の頭」（英語で語頭に立てる子音の並びまで）へ移動
  */
 
 export const ARPA_TO_IPA = {
@@ -64,6 +64,20 @@ const VOWELS = new Set([
   "UW",
 ]);
 
+/** 音節の頭に立てる子音の並び（1音は NG 以外すべて可） */
+const ONSETS = new Set(
+  (
+    "P L,P R,P Y,B L,B R,B Y,T R,T W,D R,D W,K L,K R,K W,K Y,G L,G R,G W," +
+    "F L,F R,F Y,V Y,TH R,TH W,SH R,HH Y,M Y," +
+    "S P,S T,S K,S F,S L,S M,S N,S W,S P L,S P R,S P Y,S T R,S K R,S K W,S K Y"
+  ).split(",")
+);
+
+function isOnset(bases) {
+  if (bases.length <= 1) return bases[0] !== "NG";
+  return ONSETS.has(bases.join(" "));
+}
+
 export function stripDiacritics(s) {
   return s.normalize("NFKD").replace(/\p{Diacritic}/gu, "");
 }
@@ -91,9 +105,20 @@ export function arpaToIpa(arpa) {
     let ipa = ARPA_TO_IPA[base];
     if (!ipa) continue;
     if (base === "AH" && stress === "0") ipa = "ə";
+    if (base === "ER" && stress === "0") ipa = "ɚ";
     phones.push({ base, ipa, stress, isVowel: VOWELS.has(base) });
   }
   if (phones.length === 0) return null;
+
+  // 第1強勢が複数ある語は最後のものを残し、前のものは第2強勢にする
+  const primaries = phones.filter((p) => p.stress === "1");
+  for (const p of primaries.slice(0, -1)) p.stress = "2";
+
+  // in-, im-, i- のような弱い語頭の直後に第1強勢が来る語では、語頭に第2強勢を付けない
+  const vowels = phones.filter((p) => p.isVowel);
+  if (vowels[0]?.base === "IH" && vowels[0].stress === "2" && vowels[1]?.stress === "1") {
+    vowels[0].stress = "0";
+  }
 
   // ストレスを強勢母音の音節頭（直前の子音群の前）へ移動
   /** @type {(string|null)[]} */
@@ -103,6 +128,8 @@ export function arpaToIpa(arpa) {
     if (!p.isVowel || (p.stress !== "1" && p.stress !== "2")) continue;
     let j = i;
     while (j > 0 && !phones[j - 1].isVowel) j -= 1;
+    // 語頭以外では、音節の頭に立てない子音を前の音節に残す
+    while (j > 0 && j < i && !isOnset(phones.slice(j, i).map((x) => x.base))) j += 1;
     marks[j] = p.stress === "1" ? "ˈ" : "ˌ";
   }
 

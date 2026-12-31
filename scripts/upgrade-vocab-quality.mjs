@@ -26,6 +26,7 @@ const POS_FIXES = {
   yearly: "adj",
   chilly: "adj",
   costly: "adj",
+  firsthand: "adj",
 };
 
 /** @type {Record<string, { re: RegExp, weight: number }[]>} */
